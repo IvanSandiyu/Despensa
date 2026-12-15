@@ -1,0 +1,151 @@
+<div class="page">
+  <div class="page-intro">
+    <div>
+      <h2>Resumen del día</h2>
+      <p>
+        {{ hoy | date:"EEEE d 'de' MMMM 'de' y" }} · Los datos de esta pantalla son de
+        demostración, todavía sin backend conectado.
+      </p>
+    </div>
+
+    <div class="page-actions">
+      <a class="btn btn-primary" routerLink="/admin/ventas">Ir a caja</a>
+      <a class="btn btn-ghost" routerLink="/admin/productos">Ver productos</a>
+    </div>
+  </div>
+
+  <div class="stat-grid">
+    <div class="stat-card">
+      <span class="stat-label">Ventas de hoy</span>
+      <span class="stat-value">{{ totalHoy | currency: 'ARS' : 'symbol-narrow' }}</span>
+      <span class="stat-note">{{ ticketsHoy }} tickets cobrados</span>
+    </div>
+
+    <div class="stat-card">
+      <span class="stat-label">Ticket promedio</span>
+      <span class="stat-value">{{ ticketPromedio | currency: 'ARS' : 'symbol-narrow' }}</span>
+      <span class="stat-note">Sobre las ventas de hoy</span>
+    </div>
+
+    <div class="stat-card">
+      <span class="stat-label">Stock bajo</span>
+      <span class="stat-value">{{ stockBajo.length }}</span>
+      <span class="stat-note" [class.warn]="stockBajo.length > 0">
+        de {{ totalProductos }} productos del catálogo
+      </span>
+    </div>
+
+    <div class="stat-card">
+      <span class="stat-label">Fiado pendiente</span>
+      <span class="stat-value">{{ deudaTotal | currency: 'ARS' : 'symbol-narrow' }}</span>
+      <span class="stat-note" [class.warn]="clientesVencidos > 0">
+        {{ clientesConDeuda }} clientes · {{ clientesVencidos }} vencidos
+      </span>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <section class="card">
+      <div class="card-head">
+        <div>
+          <h3 class="card-title">Últimas ventas</h3>
+          <p class="card-subtitle">Las ventas se anulan, nunca se eliminan.</p>
+        </div>
+        <a class="card-link" routerLink="/admin/ventas">Ver caja</a>
+      </div>
+
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Comprobante</th>
+              <th>Cliente</th>
+              <th>Hora</th>
+              <th class="num">Total</th>
+              <th>Estado</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (venta of ultimasVentas; track venta.id) {
+              <tr>
+                <td>
+                  <span class="strong">{{ venta.numero }}</span>
+                  <span class="sub">{{ venta.medioPago }} · {{ venta.items }} ítems</span>
+                </td>
+                <td>{{ venta.cliente }}</td>
+                <td>{{ venta.fecha | date: 'HH:mm' }}</td>
+                <td class="num strong">{{ venta.total | currency: 'ARS' : 'symbol-narrow' }}</td>
+                <td>
+                  <span
+                    class="badge"
+                    [class.badge-ok]="venta.estado === 'Cobrada'"
+                    [class.badge-muted]="venta.estado === 'Anulada'">
+                    {{ venta.estado }}
+                  </span>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <div>
+          <h3 class="card-title">Reposición sugerida</h3>
+          <p class="card-subtitle">Productos en el mínimo o por debajo.</p>
+        </div>
+        <a class="card-link" routerLink="/admin/stock">Ver stock</a>
+      </div>
+
+      @if (stockBajo.length === 0) {
+        <div class="empty-state">No hay productos con stock bajo.</div>
+      } @else {
+        <div class="low-stock-list">
+          @for (producto of stockBajo; track producto.id) {
+            <div class="low-stock-item">
+              <div class="low-stock-head">
+                <span class="low-stock-name">{{ producto.nombre }}</span>
+                <span class="low-stock-count">
+                  {{ producto.stock }} / {{ producto.stockMinimo }}
+                </span>
+              </div>
+              <div class="progress" [class.danger]="producto.stock === 0" [class.warn]="producto.stock > 0">
+                <span [style.width.%]="porcentajeStock(producto)"></span>
+              </div>
+              <span class="low-stock-meta">
+                {{ producto.categoria }} ·
+                {{ producto.stock === 0 ? 'agotado' : 'por debajo del mínimo' }}
+              </span>
+            </div>
+          }
+        </div>
+      }
+    </section>
+  </div>
+
+  <section class="card">
+    <div class="card-head">
+      <div>
+        <h3 class="card-title">Accesos rápidos</h3>
+        <p class="card-subtitle">Los módulos del sistema, en el orden en que se van a construir.</p>
+      </div>
+    </div>
+
+    <div class="access-grid">
+      @for (acceso of accesos; track acceso.route) {
+        <a class="access-card" [class.pending]="acceso.pending" [routerLink]="acceso.route">
+          <span class="access-title">
+            {{ acceso.title }}
+            @if (acceso.pending) {
+              <span class="badge badge-muted">Última etapa</span>
+            }
+          </span>
+          <span class="access-desc">{{ acceso.description }}</span>
+          <span class="access-link">Abrir módulo →</span>
+        </a>
+      }
+    </div>
+  </section>
+</div>

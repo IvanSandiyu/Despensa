@@ -1,0 +1,341 @@
+<div class="page">
+  <div class="page-intro">
+    <div>
+      <h2>Punto de venta</h2>
+      <p>
+        Elegí productos, armá el ticket y cobrá. Cada cobro descuenta stock y registra el
+        movimiento de caja en la base de datos; las anulaciones reponen el stock y conservan
+        la venta en el historial.
+      </p>
+    </div>
+
+    <div class="page-actions">
+      <span class="badge badge-ok caja-estado">Caja abierta</span>
+    </div>
+  </div>
+
+  @if (errorCarga) {
+    <div class="load-error" role="alert">
+      <span>{{ errorCarga }}</span>
+      <button class="btn btn-ghost btn-sm" type="button" (click)="cargar()">
+        Reintentar
+      </button>
+    </div>
+  }
+
+  @if (errorOperacion) {
+    <div class="load-error" role="alert">
+      <span>{{ errorOperacion }}</span>
+      <button class="btn btn-ghost btn-sm" type="button" (click)="errorOperacion = ''">
+        Cerrar
+      </button>
+    </div>
+  }
+
+  <div class="stat-grid">
+    <div class="stat-card">
+      <span class="stat-label">Cobrado hoy</span>
+      <span class="stat-value">{{ totalCobradoHoy | currency: 'ARS' : 'symbol-narrow' }}</span>
+      <span class="stat-note">{{ ventasHoy.length }} ventas cobradas</span>
+    </div>
+    <div class="stat-card">
+      <span class="stat-label">Ticket promedio</span>
+      <span class="stat-value">{{ ticketPromedioHoy | currency: 'ARS' : 'symbol-narrow' }}</span>
+      <span class="stat-note">Ventas de hoy</span>
+    </div>
+    <div class="stat-card">
+      <span class="stat-label">Ticket en curso</span>
+      <span class="stat-value">{{ total | currency: 'ARS' : 'symbol-narrow' }}</span>
+      <span class="stat-note">
+        {{ carrito.length }} productos ·
+        {{ cantidadItems | number: '1.0-3' }} unidades
+      </span>
+    </div>
+  </div>
+
+  <div class="pos-grid">
+    <section class="card">
+      <div class="card-head">
+        <div>
+          <h3 class="card-title">Productos</h3>
+          <p class="card-subtitle">Tocá un producto para sumarlo al ticket.</p>
+        </div>
+        @if (cargando && productos.length > 0) {
+          <span class="muted">Actualizando...</span>
+        }
+      </div>
+
+      <label class="search-box">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+          <circle cx="11" cy="11" r="7"></circle>
+          <path d="m20 20-3.5-3.5"></path>
+        </svg>
+        <input
+          type="search"
+          placeholder="Buscar por nombre o código"
+          [(ngModel)]="busqueda"
+          name="busqueda" />
+      </label>
+
+      <div class="product-list">
+        @if (cargando && productos.length === 0) {
+          <div class="empty-state">Cargando productos...</div>
+        } @else {
+          @for (producto of productosFiltrados; track producto.id) {
+            <button
+              class="product-btn"
+              type="button"
+              [disabled]="producto.stock <= 0 || cobrando"
+              (click)="agregar(producto)">
+              <span class="product-info">
+                <span class="product-name">{{ producto.nombre }}</span>
+                <span class="product-meta">
+                  {{ producto.categoria }} · stock {{ producto.stock | number: '1.0-3' }}
+                  {{ producto.tipoVenta === 'Peso' ? 'kg' : 'u.' }}
+                  @if (producto.stock <= 0) {
+                    · agotado
+                  }
+                </span>
+              </span>
+              <span class="product-price">
+                {{ producto.precio | currency: 'ARS' : 'symbol-narrow' }}
+                @if (producto.tipoVenta === 'Peso') {
+                  <small>/kg</small>
+                }
+              </span>
+            </button>
+          } @empty {
+            <div class="empty-state">
+              @if (productosActivos.length === 0) {
+                No hay productos activos para vender. Agregalos o activalos desde Productos.
+              } @else {
+                No hay productos que coincidan con la búsqueda.
+              }
+            </div>
+          }
+        }
+      </div>
+    </section>
+
+    <aside class="card ticket">
+      <div class="card-head">
+        <div>
+          <h3 class="card-title">Ticket</h3>
+          <p class="card-subtitle">
+            {{ carrito.length === 0 ? 'Sin productos' : carrito.length + ' productos cargados' }}
+          </p>
+        </div>
+        @if (carrito.length > 0) {
+          <button
+            class="card-link link-btn"
+            type="button"
+            [disabled]="cobrando"
+            (click)="vaciar()">
+            Vaciar
+          </button>
+        }
+      </div>
+
+      @if (carrito.length === 0) {
+        <div class="empty-state ticket-empty">
+          El ticket está vacío.<br />
+          Agregá productos desde la lista.
+        </div>
+      } @else {
+        <div class="ticket-lines">
+          @for (linea of carrito; track linea.producto.id) {
+            <div class="ticket-line">
+              <div>
+                <span class="ticket-line-name">{{ linea.producto.nombre }}</span>
+                <span class="ticket-line-price">
+                  {{ linea.producto.precio | currency: 'ARS' : 'symbol-narrow' }}
+                  {{ linea.producto.tipoVenta === 'Peso' ? 'por kg' : 'c/u' }}
+                </span>
+
+                <div class="qty-control">
+                  <button
+                    class="qty-btn"
+                    type="button"
+                    aria-label="Restar"
+                    [disabled]="cobrando"
+                    (click)="cambiarCantidad(linea, -1)">
+                    −
+                  </button>
+                  <input
+                    class="qty-input"
+                    type="number"
+                    min="0"
+                    [max]="linea.producto.stock"
+                    [step]="linea.producto.tipoVenta === 'Peso' ? 0.1 : 1"
+                    [ngModel]="linea.cantidad"
+                    (ngModelChange)="fijarCantidad(linea, $event)"
+                    [disabled]="cobrando"
+                    [attr.aria-label]="'Cantidad de ' + linea.producto.nombre" />
+                  <button
+                    class="qty-btn"
+                    type="button"
+                    aria-label="Sumar"
+                    [disabled]="cobrando"
+                    (click)="cambiarCantidad(linea, 1)">
+                    +
+                  </button>
+                </div>
+              </div>
+
+              <div class="ticket-line-side">
+                <span class="ticket-line-total">
+                  {{ linea.producto.precio * linea.cantidad | currency: 'ARS' : 'symbol-narrow' }}
+                </span>
+                <button
+                  class="remove-btn"
+                  type="button"
+                  [disabled]="cobrando"
+                  (click)="quitar(linea)">
+                  Quitar
+                </button>
+              </div>
+            </div>
+          }
+        </div>
+
+        <div class="totals">
+          <div class="total-row">
+            <span>Subtotal</span>
+            <span>{{ total | currency: 'ARS' : 'symbol-narrow' }}</span>
+          </div>
+          <div class="total-row">
+            <span>Descuento</span>
+            <span>{{ 0 | currency: 'ARS' : 'symbol-narrow' }}</span>
+          </div>
+          <div class="total-row grand">
+            <span>Total</span>
+            <span>{{ total | currency: 'ARS' : 'symbol-narrow' }}</span>
+          </div>
+        </div>
+
+        <div class="medios">
+          @for (medio of mediosPago; track medio) {
+            <button
+              class="medio-btn"
+              type="button"
+              [class.active]="medioPago === medio"
+              [disabled]="cobrando"
+              (click)="elegirMedio(medio)">
+              {{ medio }}
+            </button>
+          }
+        </div>
+
+        @if (medioPago === 'Fiado') {
+          <label class="fiado-field">
+            <span>Cliente</span>
+            <input
+              class="fiado-input"
+              type="text"
+              name="clienteFiado"
+              maxlength="150"
+              placeholder="Nombre del cliente"
+              [(ngModel)]="clienteFiado"
+              [disabled]="cobrando" />
+            <small class="fiado-hint">
+              El módulo Fiado todavía es demostración: la venta se registra en caja a nombre
+              del cliente, sin generar deuda.
+            </small>
+          </label>
+        }
+
+        <button
+          class="btn btn-primary cobrar-btn"
+          type="button"
+          [disabled]="cobrando || cargando"
+          (click)="cobrar()">
+          {{ cobrando ? 'Cobrando...' : 'Cobrar ' + (total | currency: 'ARS' : 'symbol-narrow') }}
+        </button>
+      }
+    </aside>
+  </div>
+
+  <section class="card">
+    <div class="card-head">
+      <div>
+        <h3 class="card-title">Ventas recientes</h3>
+        <p class="card-subtitle">
+          Las ventas anuladas quedan en el historial y no se pueden borrar.
+        </p>
+      </div>
+    </div>
+
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Comprobante</th>
+            <th>Cliente</th>
+            <th class="num">Ítems</th>
+            <th class="num">Total</th>
+            <th>Estado</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          @if (cargando && ventas.length === 0) {
+            <tr>
+              <td colspan="6">
+                <div class="empty-state">Cargando ventas...</div>
+              </td>
+            </tr>
+          } @else {
+            @for (venta of ventas; track venta.id) {
+              <tr>
+                <td>
+                  <span class="strong">{{ venta.numeroComprobante }}</span>
+                  <span class="sub">
+                    {{ venta.medioPago }} · {{ venta.fechaUtc | date: 'dd/MM HH:mm' }}
+                  </span>
+                </td>
+                <td>{{ venta.cliente }}</td>
+                <td class="num">{{ venta.cantidadItems | number: '1.0-3' }}</td>
+                <td class="num strong">{{ venta.total | currency: 'ARS' : 'symbol-narrow' }}</td>
+                <td>
+                  <span
+                    class="badge"
+                    [class.badge-ok]="venta.estado === 'Cobrada'"
+                    [class.badge-muted]="venta.estado === 'Anulada'">
+                    {{ venta.estado }}
+                  </span>
+                </td>
+                <td>
+                  <div class="actions">
+                    @if (venta.estado === 'Cobrada') {
+                      <button
+                        class="btn btn-danger btn-sm"
+                        type="button"
+                        [disabled]="anulandoId !== null"
+                        (click)="anular(venta)">
+                        {{ anulandoId === venta.id ? '...' : 'Anular' }}
+                      </button>
+                    } @else {
+                      <span class="muted anulada-text">Sin acciones</span>
+                    }
+                  </div>
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="6">
+                  <div class="empty-state">
+                    Todavía no hay ventas registradas. Cobrá el primer ticket desde el punto de venta.
+                  </div>
+                </td>
+              </tr>
+            }
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+@if (toast) {
+  <div class="toast" role="status">{{ toast }}</div>
+}

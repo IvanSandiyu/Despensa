@@ -1,0 +1,307 @@
+using Despensa.Domain.Common;
+using Despensa.Domain.Productos;
+
+namespace Despensa.Domain.Tests.Productos;
+
+public class ProductoTests
+{
+    private static Producto CrearValido()
+    {
+        return Producto.Crear(
+            "Yerba mate Playadito 1 kg",
+            "7790072000011",
+            "Almacén",
+            5200m,
+            TipoVenta.Unidad,
+            24m,
+            8m);
+    }
+
+    private static BusinessRuleException AssertBusinessRule(Action accion, string codigoEsperado)
+    {
+        var excepcion = Assert.Throws<BusinessRuleException>(accion);
+        Assert.Equal(codigoEsperado, excepcion.Code);
+        Assert.False(string.IsNullOrWhiteSpace(excepcion.Message));
+        return excepcion;
+    }
+
+    [Fact]
+    public void Crear_ConDatosValidos_InicializaCamposYQuedaActivo()
+    {
+        var antes = DateTime.UtcNow;
+        var producto = CrearValido();
+        var despues = DateTime.UtcNow;
+
+        Assert.NotEqual(Guid.Empty, producto.Id);
+        Assert.Equal("Yerba mate Playadito 1 kg", producto.Nombre);
+        Assert.Equal("7790072000011", producto.CodigoBarras);
+        Assert.Equal("Almacén", producto.Categoria);
+        Assert.Equal(5200m, producto.PrecioVenta);
+        Assert.Equal(TipoVenta.Unidad, producto.TipoVenta);
+        Assert.Equal(24m, producto.StockActual);
+        Assert.Equal(8m, producto.StockMinimo);
+        Assert.True(producto.Activo);
+        Assert.InRange(producto.FechaCreacionUtc, antes, despues);
+        Assert.Equal(producto.FechaCreacionUtc, producto.FechaActualizacionUtc);
+    }
+
+    [Fact]
+    public void Crear_GeneraIdentificadoresDistintos()
+    {
+        var primero = CrearValido();
+        var segundo = CrearValido();
+
+        Assert.NotEqual(primero.Id, segundo.Id);
+    }
+
+    [Fact]
+    public void Crear_NormalizaNombreCategoriaYRecortaCodigoDeBarras()
+    {
+        var producto = Producto.Crear(
+            "  Queso cremoso  ",
+            "  2000000000011  ",
+            "  Fiambrería  ",
+            8900m,
+            TipoVenta.Peso,
+            3.4m,
+            2m);
+
+        Assert.Equal("Queso cremoso", producto.Nombre);
+        Assert.Equal("2000000000011", producto.CodigoBarras);
+        Assert.Equal("Fiambrería", producto.Categoria);
+        Assert.Equal(3.4m, producto.StockActual);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void Crear_CodigoDeBarrasVacio_SeGuardaComoNulo(string? codigoBarras)
+    {
+        var producto = Producto.Crear(
+            "Producto sin código",
+            codigoBarras,
+            "Almacén",
+            100m,
+            TipoVenta.Unidad,
+            0m,
+            0m);
+
+        Assert.Null(producto.CodigoBarras);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("A")]
+    [InlineData("   ")]
+    public void Crear_NombreInvalido_LanzaExcepcionDeNegocio(string nombre)
+    {
+        AssertBusinessRule(
+            () => Producto.Crear(nombre, null, "Almacén", 100m, TipoVenta.Unidad, 0m, 0m),
+            "producto_nombre_invalido");
+    }
+
+    [Fact]
+    public void Crear_NombreDemasiadoLargo_LanzaExcepcionDeNegocio()
+    {
+        var nombre = new string('a', Producto.NombreMaxLength + 1);
+
+        AssertBusinessRule(
+            () => Producto.Crear(nombre, null, "Almacén", 100m, TipoVenta.Unidad, 0m, 0m),
+            "producto_nombre_invalido");
+    }
+
+    [Fact]
+    public void Crear_NombreEnElLimite_EsValido()
+    {
+        var nombre = new string('a', Producto.NombreMaxLength);
+
+        var producto = Producto.Crear(nombre, null, "Almacén", 100m, TipoVenta.Unidad, 0m, 0m);
+
+        Assert.Equal(nombre, producto.Nombre);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void Crear_CategoriaVacia_LanzaExcepcionDeNegocio(string categoria)
+    {
+        AssertBusinessRule(
+            () => Producto.Crear("Producto", null, categoria, 100m, TipoVenta.Unidad, 0m, 0m),
+            "producto_categoria_invalida");
+    }
+
+    [Fact]
+    public void Crear_CategoriaDemasiadoLarga_LanzaExcepcionDeNegocio()
+    {
+        var categoria = new string('c', Producto.CategoriaMaxLength + 1);
+
+        AssertBusinessRule(
+            () => Producto.Crear("Producto", null, categoria, 100m, TipoVenta.Unidad, 0m, 0m),
+            "producto_categoria_invalida");
+    }
+
+    [Fact]
+    public void Crear_CodigoDeBarrasDemasiadoLargo_LanzaExcepcionDeNegocio()
+    {
+        var codigo = new string('9', Producto.CodigoBarrasMaxLength + 1);
+
+        AssertBusinessRule(
+            () => Producto.Crear("Producto", codigo, "Almacén", 100m, TipoVenta.Unidad, 0m, 0m),
+            "producto_codigo_barras_invalido");
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    [InlineData(-0.01)]
+    public void Crear_PrecioNoPositivo_LanzaExcepcionDeNegocio(decimal precio)
+    {
+        AssertBusinessRule(
+            () => Producto.Crear("Producto", null, "Almacén", precio, TipoVenta.Unidad, 0m, 0m),
+            "producto_precio_invalido");
+    }
+
+    [Fact]
+    public void Crear_PrecioConMasDeDosDecimales_LanzaExcepcionDeNegocio()
+    {
+        AssertBusinessRule(
+            () => Producto.Crear("Producto", null, "Almacén", 10.999m, TipoVenta.Unidad, 0m, 0m),
+            "producto_precio_invalido");
+    }
+
+    [Fact]
+    public void Crear_PrecioSuperiorAlMaximo_LanzaExcepcionDeNegocio()
+    {
+        AssertBusinessRule(
+            () => Producto.Crear("Producto", null, "Almacén", Producto.PrecioMaximo + 1m, TipoVenta.Unidad, 0m, 0m),
+            "producto_precio_invalido");
+    }
+
+    [Fact]
+    public void Crear_TipoDeVentaNoDefinido_LanzaExcepcionDeNegocio()
+    {
+        AssertBusinessRule(
+            () => Producto.Crear("Producto", null, "Almacén", 100m, (TipoVenta)99, 0m, 0m),
+            "producto_tipo_venta_invalido");
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(-0.001)]
+    public void Crear_StockInicialNegativo_LanzaExcepcionDeNegocio(decimal stockInicial)
+    {
+        AssertBusinessRule(
+            () => Producto.Crear("Producto", null, "Almacén", 100m, TipoVenta.Unidad, stockInicial, 0m),
+            "producto_cantidad_invalida");
+    }
+
+    [Fact]
+    public void Crear_StockInicialConMasDeTresDecimales_LanzaExcepcionDeNegocio()
+    {
+        AssertBusinessRule(
+            () => Producto.Crear("Producto", null, "Almacén", 100m, TipoVenta.Peso, 1.2345m, 0m),
+            "producto_cantidad_invalida");
+    }
+
+    [Fact]
+    public void Crear_StockMinimoNegativo_LanzaExcepcionDeNegocio()
+    {
+        AssertBusinessRule(
+            () => Producto.Crear("Producto", null, "Almacén", 100m, TipoVenta.Unidad, 0m, -3m),
+            "producto_cantidad_invalida");
+    }
+
+    [Fact]
+    public void Crear_StockMinimoConMasDeTresDecimales_LanzaExcepcionDeNegocio()
+    {
+        AssertBusinessRule(
+            () => Producto.Crear("Producto", null, "Almacén", 100m, TipoVenta.Peso, 0m, 0.1234m),
+            "producto_cantidad_invalida");
+    }
+
+    [Fact]
+    public void Actualizar_CambiaDatosDelCatalogoSinTocarStockNiEstado()
+    {
+        var producto = CrearValido();
+        var idOriginal = producto.Id;
+        var creacionOriginal = producto.FechaCreacionUtc;
+
+        var antes = DateTime.UtcNow;
+        producto.Actualizar(
+            "  Yerba mate Playadito 500 g  ",
+            "  7790072000099  ",
+            "  Almacén  ",
+            2900.50m,
+            TipoVenta.Peso,
+            4.5m);
+        var despues = DateTime.UtcNow;
+
+        Assert.Equal(idOriginal, producto.Id);
+        Assert.Equal("Yerba mate Playadito 500 g", producto.Nombre);
+        Assert.Equal("7790072000099", producto.CodigoBarras);
+        Assert.Equal("Almacén", producto.Categoria);
+        Assert.Equal(2900.50m, producto.PrecioVenta);
+        Assert.Equal(TipoVenta.Peso, producto.TipoVenta);
+        Assert.Equal(4.5m, producto.StockMinimo);
+        Assert.Equal(24m, producto.StockActual);
+        Assert.True(producto.Activo);
+        Assert.Equal(creacionOriginal, producto.FechaCreacionUtc);
+        Assert.InRange(producto.FechaActualizacionUtc, antes, despues);
+    }
+
+    [Fact]
+    public void Actualizar_ConDatosInvalidos_NoModificaElProducto()
+    {
+        var producto = CrearValido();
+
+        AssertBusinessRule(
+            () => producto.Actualizar(
+                "Nombre nuevo",
+                "7790072000099",
+                "Almacén",
+                -10m,
+                TipoVenta.Peso,
+                5m),
+            "producto_precio_invalido");
+
+        Assert.Equal("Yerba mate Playadito 1 kg", producto.Nombre);
+        Assert.Equal("7790072000011", producto.CodigoBarras);
+        Assert.Equal(5200m, producto.PrecioVenta);
+        Assert.Equal(TipoVenta.Unidad, producto.TipoVenta);
+        Assert.Equal(8m, producto.StockMinimo);
+        Assert.Equal(24m, producto.StockActual);
+    }
+
+    [Fact]
+    public void Actualizar_CodigoDeBarrasVacio_SeGuardaComoNulo()
+    {
+        var producto = CrearValido();
+
+        producto.Actualizar("Yerba mate Playadito 1 kg", "   ", "Almacén", 5200m, TipoVenta.Unidad, 8m);
+
+        Assert.Null(producto.CodigoBarras);
+    }
+
+    [Fact]
+    public void DesactivarYActivar_CambianElEstadoYActualizanLaFecha()
+    {
+        var producto = CrearValido();
+        Assert.True(producto.Activo);
+
+        var antesDesactivar = DateTime.UtcNow;
+        producto.Desactivar();
+        var despuesDesactivar = DateTime.UtcNow;
+
+        Assert.False(producto.Activo);
+        Assert.InRange(producto.FechaActualizacionUtc, antesDesactivar, despuesDesactivar);
+        Assert.Equal(24m, producto.StockActual);
+
+        var antesActivar = DateTime.UtcNow;
+        producto.Activar();
+        var despuesActivar = DateTime.UtcNow;
+
+        Assert.True(producto.Activo);
+        Assert.InRange(producto.FechaActualizacionUtc, antesActivar, despuesActivar);
+    }
+}

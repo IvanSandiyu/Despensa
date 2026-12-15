@@ -1,0 +1,85 @@
+using Despensa.Domain.Common;
+using Despensa.Domain.Stock;
+
+namespace Despensa.Domain.Tests.Stock;
+
+public class MovimientoStockTests
+{
+    private static BusinessRuleException AssertBusinessRule(Action accion, string codigoEsperado)
+    {
+        var excepcion = Assert.Throws<BusinessRuleException>(accion);
+        Assert.Equal(codigoEsperado, excepcion.Code);
+        return excepcion;
+    }
+
+    [Fact]
+    public void Crear_ConDatosValidos_InicializaCampos()
+    {
+        var productoId = Guid.NewGuid();
+        var ventaId = Guid.NewGuid();
+        var fecha = new DateTime(2026, 12, 15, 12, 0, 0, DateTimeKind.Utc);
+
+        var movimiento = MovimientoStock.Crear(
+            productoId,
+            TipoMovimientoStock.Salida,
+            2.5m,
+            "  Venta  ",
+            ventaId,
+            fecha);
+
+        Assert.NotEqual(Guid.Empty, movimiento.Id);
+        Assert.Equal(productoId, movimiento.ProductoId);
+        Assert.Equal(TipoMovimientoStock.Salida, movimiento.Tipo);
+        Assert.Equal(2.5m, movimiento.Cantidad);
+        Assert.Equal("Venta", movimiento.Motivo);
+        Assert.Equal(ventaId, movimiento.VentaId);
+        Assert.Equal(fecha, movimiento.FechaUtc);
+    }
+
+    [Fact]
+    public void Crear_SinProducto_LanzaExcepcionDeNegocio()
+    {
+        AssertBusinessRule(
+            () => MovimientoStock.Crear(Guid.Empty, TipoMovimientoStock.Entrada, 1m, "Compra"),
+            "stock_movimiento_invalido");
+    }
+
+    [Fact]
+    public void Crear_ConTipoNoDefinido_LanzaExcepcionDeNegocio()
+    {
+        AssertBusinessRule(
+            () => MovimientoStock.Crear(Guid.NewGuid(), (TipoMovimientoStock)99, 1m, "Compra"),
+            "stock_movimiento_invalido");
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    [InlineData(1.2345)]
+    public void Crear_ConCantidadInvalida_LanzaExcepcionDeNegocio(decimal cantidad)
+    {
+        AssertBusinessRule(
+            () => MovimientoStock.Crear(Guid.NewGuid(), TipoMovimientoStock.Salida, cantidad, "Venta"),
+            "stock_cantidad_invalida");
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void Crear_SinMotivo_LanzaExcepcionDeNegocio(string motivo)
+    {
+        AssertBusinessRule(
+            () => MovimientoStock.Crear(Guid.NewGuid(), TipoMovimientoStock.Entrada, 1m, motivo),
+            "stock_motivo_invalido");
+    }
+
+    [Fact]
+    public void Crear_ConMotivoDemasiadoLargo_LanzaExcepcionDeNegocio()
+    {
+        var motivo = new string('x', MovimientoStock.MotivoMaxLength + 1);
+
+        AssertBusinessRule(
+            () => MovimientoStock.Crear(Guid.NewGuid(), TipoMovimientoStock.Ajuste, 1m, motivo),
+            "stock_motivo_invalido");
+    }
+}

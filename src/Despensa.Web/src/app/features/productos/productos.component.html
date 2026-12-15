@@ -1,0 +1,287 @@
+<div class="page">
+  <div class="page-intro">
+    <div>
+      <h2>Catálogo de productos</h2>
+      <p>
+        Código de barras, precio y forma de venta. Los cambios se guardan en la base de datos a
+        través de la API. El stock se ajusta únicamente desde movimientos del módulo Stock.
+      </p>
+    </div>
+
+    <div class="page-actions">
+      <button class="btn btn-primary" type="button" (click)="abrirNuevo()">
+        + Nuevo producto
+      </button>
+    </div>
+  </div>
+
+  <div class="stat-grid">
+    <div class="stat-card">
+      <span class="stat-label">Productos</span>
+      <span class="stat-value">{{ productos.length }}</span>
+      <span class="stat-note">{{ activos }} activos</span>
+    </div>
+    <div class="stat-card">
+      <span class="stat-label">Stock bajo</span>
+      <span class="stat-value">{{ conStockBajo }}</span>
+      <span class="stat-note" [class.warn]="conStockBajo > 0">Requieren reposición</span>
+    </div>
+    <div class="stat-card">
+      <span class="stat-label">Valor de inventario</span>
+      <span class="stat-value">{{ valorInventario | currency: 'ARS' : 'symbol-narrow' }}</span>
+      <span class="stat-note">Precio de venta × stock</span>
+    </div>
+  </div>
+
+  <section class="card">
+    <div class="toolbar">
+      <label class="search-box">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+          <circle cx="11" cy="11" r="7"></circle>
+          <path d="m20 20-3.5-3.5"></path>
+        </svg>
+        <input
+          type="search"
+          placeholder="Buscar por nombre o código de barras"
+          [(ngModel)]="busqueda"
+          name="busqueda" />
+      </label>
+
+      <select class="select" [(ngModel)]="categoria" name="categoria" aria-label="Categoría">
+        <option value="Todas">Todas las categorías</option>
+        @for (categoria of categorias; track categoria) {
+          <option [value]="categoria">{{ categoria }}</option>
+        }
+      </select>
+
+      <button
+        class="btn"
+        type="button"
+        [class.btn-primary]="soloBajoStock"
+        [class.btn-ghost]="!soloBajoStock"
+        (click)="soloBajoStock = !soloBajoStock">
+        Solo stock bajo
+      </button>
+    </div>
+
+    @if (errorCarga) {
+      <div class="load-error" role="alert">
+        <span>{{ errorCarga }}</span>
+        <button class="btn btn-ghost btn-sm" type="button" (click)="cargar()">
+          Reintentar
+        </button>
+      </div>
+    }
+
+    <div class="table-wrap table-gap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Producto</th>
+            <th>Categoría</th>
+            <th class="num">Precio</th>
+            <th class="num">Stock</th>
+            <th>Estado</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          @if (cargando && productos.length === 0) {
+            <tr>
+              <td colspan="6">
+                <div class="empty-state">Cargando productos...</div>
+              </td>
+            </tr>
+          } @else {
+            @for (producto of filtrados; track producto.id) {
+              <tr>
+                <td>
+                  <span class="strong">{{ producto.nombre }}</span>
+                  <span class="sub barcode">{{ producto.codigoBarras || 'Sin código' }}</span>
+                </td>
+                <td>{{ producto.categoria }}</td>
+                <td class="num strong">
+                  {{ producto.precio | currency: 'ARS' : 'symbol-narrow' }}
+                  <span class="sub">{{ producto.tipoVenta === 'Peso' ? 'por kg' : 'por unidad' }}</span>
+                </td>
+                <td class="num">
+                  <span class="strong">{{ producto.stock | number: '1.0-3' }}</span>
+                  <span class="sub">
+                    @if (producto.stock === 0) {
+                      <span class="badge badge-danger">Agotado</span>
+                    } @else if (producto.stock <= producto.stockMinimo) {
+                      <span class="badge badge-warn">Bajo</span>
+                    } @else {
+                      mínimo {{ producto.stockMinimo }}
+                    }
+                  </span>
+                </td>
+                <td>
+                  <span
+                    class="badge"
+                    [class.badge-ok]="producto.activo"
+                    [class.badge-muted]="!producto.activo">
+                    {{ producto.activo ? 'Activo' : 'Inactivo' }}
+                  </span>
+                </td>
+                <td>
+                  <div class="actions">
+                    <button class="btn btn-ghost btn-sm" type="button" (click)="editar(producto)">
+                      Editar
+                    </button>
+                    <button
+                      class="btn btn-sm"
+                      [class.btn-ghost]="producto.activo"
+                      [class.btn-danger]="!producto.activo"
+                      type="button"
+                      [disabled]="procesandoId === producto.id"
+                      (click)="alternarActivo(producto)">
+                      {{ procesandoId === producto.id ? '...' : producto.activo ? 'Desactivar' : 'Activar' }}
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="6">
+                  <div class="empty-state">
+                    @if (productos.length === 0) {
+                      Todavía no hay productos cargados. Usá «Nuevo producto» para agregar el primero.
+                    } @else {
+                      No hay productos que coincidan con el filtro.
+                    }
+                  </div>
+                </td>
+              </tr>
+            }
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+@if (modalAbierto) {
+  <div class="modal-backdrop" (click)="cerrarModal()">
+    <div class="modal" (click)="$event.stopPropagation()">
+      <form (ngSubmit)="guardar()">
+        <div class="modal-head">
+          <div>
+            <h3>{{ editandoId === null ? 'Nuevo producto' : 'Editar producto' }}</h3>
+            <p>Completá los datos del catálogo. Podés venderlo por unidad o por peso.</p>
+          </div>
+          <button
+            class="modal-close"
+            type="button"
+            aria-label="Cerrar"
+            [disabled]="guardando"
+            (click)="cerrarModal()">
+            ×
+          </button>
+        </div>
+
+        <div class="modal-body">
+          <div class="form-grid">
+            <label class="form-field full">
+              <span>Nombre</span>
+              <input
+                type="text"
+                name="nombre"
+                maxlength="120"
+                [(ngModel)]="formulario.nombre"
+                placeholder="Ej.: Yerba mate Playadito 1 kg"
+                required />
+            </label>
+
+            <label class="form-field">
+              <span>Código de barras</span>
+              <input
+                type="text"
+                name="codigoBarras"
+                maxlength="40"
+                [(ngModel)]="formulario.codigoBarras"
+                placeholder="Opcional" />
+            </label>
+
+            <label class="form-field">
+              <span>Categoría</span>
+              <select name="categoria" [(ngModel)]="formulario.categoria">
+                @for (categoria of categorias; track categoria) {
+                  <option [value]="categoria">{{ categoria }}</option>
+                }
+              </select>
+            </label>
+
+            <label class="form-field">
+              <span>Precio</span>
+              <input
+                type="number"
+                name="precio"
+                min="0"
+                step="0.01"
+                [(ngModel)]="formulario.precio"
+                placeholder="0,00" />
+            </label>
+
+            <label class="form-field">
+              <span>Forma de venta</span>
+              <select name="tipoVenta" [(ngModel)]="formulario.tipoVenta">
+                <option value="Unidad">Por unidad</option>
+                <option value="Peso">Por peso (kg)</option>
+              </select>
+            </label>
+
+            <label class="form-field">
+              <span>{{ editandoId === null ? 'Stock inicial' : 'Stock actual' }}</span>
+              <input
+                type="number"
+                name="stock"
+                min="0"
+                step="0.001"
+                [disabled]="editandoId !== null"
+                [(ngModel)]="formulario.stock" />
+              @if (editandoId !== null) {
+                <span class="field-hint">Se ajusta desde movimientos del módulo Stock.</span>
+              }
+            </label>
+
+            <label class="form-field">
+              <span>Stock mínimo</span>
+              <input
+                type="number"
+                name="stockMinimo"
+                min="0"
+                step="0.001"
+                [(ngModel)]="formulario.stockMinimo" />
+            </label>
+          </div>
+
+          @if (errorFormulario) {
+            <p class="form-error" role="alert">{{ errorFormulario }}</p>
+          } @else if (!formularioValido) {
+            <p class="form-error">
+              El nombre y un precio mayor a cero son obligatorios; el stock no puede ser negativo.
+            </p>
+          }
+        </div>
+
+        <div class="modal-foot">
+          <button class="btn btn-ghost" type="button" [disabled]="guardando" (click)="cerrarModal()">
+            Cancelar
+          </button>
+          <button class="btn btn-primary" type="submit" [disabled]="!formularioValido || guardando">
+            @if (guardando) {
+              Guardando...
+            } @else {
+              {{ editandoId === null ? 'Agregar producto' : 'Guardar cambios' }}
+            }
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+}
+
+@if (toast) {
+  <div class="toast" role="status">{{ toast }}</div>
+}

@@ -1,0 +1,13 @@
+﻿<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Despensa.Domain/Despensa.Domain.csproj" />
+    <Project Path="src/Despensa.Application/Despensa.Application.csproj" />
+    <Project Path="src/Despensa.Infrastructure/Despensa.Infrastructure.csproj" />
+    <Project Path="src/Despensa.Api/Despensa.Api.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Despensa.Domain.Tests/Despensa.Domain.Tests.csproj" />
+    <Project Path="tests/Despensa.Application.Tests/Despensa.Application.Tests.csproj" />
+    <Project Path="tests/Despensa.Api.IntegrationTests/Despensa.Api.IntegrationTests.csproj" />
+  </Folder>
+</Solution>

@@ -1,0 +1,45 @@
+using Despensa.Domain.Productos;
+using FluentValidation;
+
+namespace Despensa.Application.Productos.ActualizarProducto;
+
+public sealed class ActualizarProductoValidator : AbstractValidator<ActualizarProductoCommand>
+{
+    public ActualizarProductoValidator()
+    {
+        RuleFor(x => x.Id)
+            .NotEmpty().WithMessage("El identificador del producto es obligatorio.");
+
+        RuleFor(x => x.Nombre)
+            .NotEmpty().WithMessage("El nombre del producto es obligatorio.")
+            .Must(nombre => nombre is null || nombre.Trim().Length >= 2)
+                .WithMessage("El nombre del producto debe tener al menos 2 caracteres.")
+            .Must(nombre => nombre is null || nombre.Trim().Length <= Producto.NombreMaxLength)
+                .WithMessage($"El nombre del producto no puede superar los {Producto.NombreMaxLength} caracteres.");
+
+        RuleFor(x => x.CodigoBarras)
+            .MaximumLength(Producto.CodigoBarrasMaxLength)
+                .WithMessage($"El código de barras no puede superar los {Producto.CodigoBarrasMaxLength} caracteres.");
+
+        RuleFor(x => x.Categoria)
+            .NotEmpty().WithMessage("La categoría del producto es obligatoria.")
+            .Must(categoria => categoria is null || categoria.Trim().Length <= Producto.CategoriaMaxLength)
+                .WithMessage($"La categoría no puede superar los {Producto.CategoriaMaxLength} caracteres.");
+
+        RuleFor(x => x.Precio)
+            .GreaterThan(0).WithMessage("El precio de venta debe ser mayor a cero.")
+            .LessThanOrEqualTo(Producto.PrecioMaximo)
+                .WithMessage($"El precio de venta no puede superar los {Producto.PrecioMaximo:N2}.")
+            .Must(precio => decimal.Round(precio, 2) == precio)
+                .WithMessage("El precio de venta no puede tener más de 2 decimales.");
+
+        RuleFor(x => x.TipoVenta)
+            .IsInEnum().WithMessage("La forma de venta debe ser 'Unidad' o 'Peso'.");
+
+        RuleFor(x => x.StockMinimo)
+            .GreaterThanOrEqualTo(0).WithMessage("El stock mínimo no puede ser negativo.")
+            .LessThanOrEqualTo(Producto.CantidadMaxima).WithMessage("El stock mínimo supera el máximo permitido.")
+            .Must(cantidad => decimal.Round(cantidad, 3) == cantidad)
+                .WithMessage("El stock mínimo no puede tener más de 3 decimales.");
+    }
+}

@@ -1,0 +1,93 @@
+<div class="page">
+  <div class="page-intro">
+    <div>
+      <h2>Facturación electrónica</h2>
+      <p>
+        Módulo reservado para la última etapa. El resto del sistema ya está pensado para
+        integrarse con ARCA sin acoplarse a su implementación.
+      </p>
+    </div>
+
+    <div class="page-actions">
+      <span class="badge badge-muted etapa-badge">Última etapa</span>
+      <a class="btn btn-ghost" routerLink="/admin/ventas">Volver a caja</a>
+    </div>
+  </div>
+
+  <section class="card billing-banner">
+    <div class="lock-mark" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="4" y="10" width="16" height="11" rx="2"></rect>
+        <path d="M8 10V7a4 4 0 0 1 8 0v3"></path>
+      </svg>
+    </div>
+    <div>
+      <h3>Integración con ARCA: todavía no habilitada</h3>
+      <p>
+        La facturación se deja para el final a propósito: productos, ventas, stock, fiado y
+        compras funcionan sin depender de ARCA. Cuando se implemente, va a quedar detrás de
+        una interfaz propia para poder cambiar de proveedor sin tocar el resto del sistema.
+      </p>
+    </div>
+  </section>
+
+  <div class="grid-2">
+    <section class="card">
+      <div class="card-head">
+        <div>
+          <h3 class="card-title">Requisitos previos</h3>
+          <p class="card-subtitle">Lo que se necesita antes de emitir el primer comprobante.</p>
+        </div>
+      </div>
+
+      <div class="requisito-list">
+        @for (requisito of requisitos; track requisito.nombre) {
+          <div class="requisito">
+            <div class="requisito-text">
+              <span class="requisito-nombre">{{ requisito.nombre }}</span>
+              <span class="requisito-detalle">{{ requisito.detalle }}</span>
+            </div>
+            <span class="badge badge-muted">{{ requisito.estado }}</span>
+          </div>
+        }
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <div>
+          <h3 class="card-title">Estado de la integración</h3>
+          <p class="card-subtitle">Sin datos reales: el backend aún no está conectado.</p>
+        </div>
+      </div>
+
+      <div class="estado-list">
+        @for (item of estados; track item.label) {
+          <div class="estado-row">
+            <span class="estado-label">{{ item.label }}</span>
+            <span class="estado-value">{{ item.value }}</span>
+          </div>
+        }
+      </div>
+
+      <div class="acciones-deshabilitadas">
+        <button class="btn btn-primary" type="button" disabled>Emitir comprobante</button>
+        <button class="btn btn-ghost" type="button" disabled>Configurar ARCA</button>
+      </div>
+    </section>
+  </div>
+
+  <section class="card">
+    <div class="card-head">
+      <div>
+        <h3 class="card-title">Comprobantes emitidos</h3>
+        <p class="card-subtitle">Facturas, notas de crédito y recibos electrónicos.</p>
+      </div>
+    </div>
+
+    <div class="empty-state fact-empty">
+      Todavía no hay comprobantes electrónicos.<br />
+      Esta sección se habilita cuando se implemente la integración con ARCA.
+    </div>
+  </section>
+</div>

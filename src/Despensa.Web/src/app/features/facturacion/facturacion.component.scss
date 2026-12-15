@@ -1,0 +1,131 @@
+.etapa-badge {
+  padding: 8px 14px;
+  font-size: 13px;
+}
+
+.billing-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 18px;
+  background: linear-gradient(135deg, #f4f2ec 0%, #fffdf9 70%);
+}
+
+.lock-mark {
+  flex-shrink: 0;
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #e9e4d6;
+  color: #5d6657;
+}
+
+.lock-mark svg {
+  width: 24px;
+  height: 24px;
+}
+
+.billing-banner h3 {
+  margin: 4px 0 8px;
+  font-size: 18px;
+  color: #2b2f2a;
+}
+
+.billing-banner p {
+  margin: 0;
+  max-width: 760px;
+  font-size: 14px;
+  line-height: 1.65;
+  color: #66695f;
+}
+
+.requisito-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.requisito {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 0;
+  border-bottom: 1px solid #f1ebdf;
+}
+
+.requisito:first-child {
+  padding-top: 0;
+}
+
+.requisito:last-child {
+  padding-bottom: 0;
+  border-bottom: none;
+}
+
+.requisito-text {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.requisito-nombre {
+  font-size: 14px;
+  font-weight: 600;
+  color: #2f332d;
+}
+
+.requisito-detalle {
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: #7b7d72;
+}
+
+.estado-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.estado-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #f1ebdf;
+  font-size: 13.5px;
+}
+
+.estado-row:last-child {
+  padding-bottom: 0;
+  border-bottom: none;
+}
+
+.estado-label {
+  color: #7b7d72;
+}
+
+.estado-value {
+  font-weight: 600;
+  color: #33362f;
+  text-align: right;
+}
+
+.acciones-deshabilitadas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.fact-empty {
+  padding: 38px 20px;
+  line-height: 1.7;
+}
+
+@media (max-width: 640px) {
+  .billing-banner {
+    flex-direction: column;
+  }
+}

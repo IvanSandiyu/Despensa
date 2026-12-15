@@ -1,0 +1,225 @@
+<div class="page">
+  <div class="page-intro">
+    <div>
+      <h2>Cuentas corrientes</h2>
+      <p>
+        Deudas de clientes, vencimientos y pagos. Las ventas fiadas se registran desde la
+        caja y acá se administra el saldo.
+      </p>
+    </div>
+
+    <div class="page-actions">
+      <a class="btn btn-ghost" routerLink="/admin/ventas">Vender fiado en caja</a>
+    </div>
+  </div>
+
+  <div class="stat-grid">
+    <div class="stat-card">
+      <span class="stat-label">Total fiado</span>
+      <span class="stat-value">{{ totalFiado | currency: 'ARS' : 'symbol-narrow' }}</span>
+      <span class="stat-note">{{ clientesConDeuda }} clientes con deuda</span>
+    </div>
+    <div class="stat-card">
+      <span class="stat-label">Vencido</span>
+      <span class="stat-value">{{ totalVencido | currency: 'ARS' : 'symbol-narrow' }}</span>
+      <span class="stat-note" [class.warn]="totalVencido > 0">Deudas fuera de plazo</span>
+    </div>
+    <div class="stat-card">
+      <span class="stat-label">Cobrado</span>
+      <span class="stat-value">{{ totalCobrado | currency: 'ARS' : 'symbol-narrow' }}</span>
+      <span class="stat-note">Pagos registrados en el historial</span>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <section class="card">
+      <div class="card-head">
+        <div>
+          <h3 class="card-title">Clientes</h3>
+          <p class="card-subtitle">Saldo actual y vencimiento de cada cuenta.</p>
+        </div>
+      </div>
+
+      <div class="toolbar">
+        <label class="search-box">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <circle cx="11" cy="11" r="7"></circle>
+            <path d="m20 20-3.5-3.5"></path>
+          </svg>
+          <input
+            type="search"
+            placeholder="Buscar por nombre o teléfono"
+            [(ngModel)]="busqueda"
+            name="busqueda" />
+        </label>
+
+        <select class="select" [(ngModel)]="filtro" name="filtro" aria-label="Filtro de clientes">
+          <option value="Todos">Todos</option>
+          <option value="Con deuda">Con deuda</option>
+          <option value="Vencidos">Vencidos</option>
+        </select>
+      </div>
+
+      <div class="table-wrap table-gap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Cliente</th>
+              <th class="num">Deuda</th>
+              <th>Vencimiento</th>
+              <th>Estado</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (cliente of filtrados; track cliente.id) {
+              <tr>
+                <td>
+                  <span class="strong">{{ cliente.nombre }}</span>
+                  <span class="sub">{{ cliente.telefono }}</span>
+                </td>
+                <td class="num strong">
+                  {{ cliente.deuda | currency: 'ARS' : 'symbol-narrow' }}
+                </td>
+                <td>
+                  @if (cliente.fechaVencimiento) {
+                    {{ cliente.fechaVencimiento | date: 'dd/MM/yyyy' }}
+                  } @else {
+                    <span class="muted">—</span>
+                  }
+                </td>
+                <td>
+                  <span
+                    class="badge"
+                    [class.badge-danger]="estado(cliente) === 'Vencido'"
+                    [class.badge-ok]="estado(cliente) === 'Al día'"
+                    [class.badge-muted]="estado(cliente) === 'Sin deuda'">
+                    {{ estado(cliente) }}
+                  </span>
+                </td>
+                <td>
+                  <div class="actions">
+                    <button
+                      class="btn btn-ghost btn-sm"
+                      type="button"
+                      [disabled]="cliente.deuda <= 0"
+                      (click)="abrirPago(cliente)">
+                      Registrar pago
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="5">
+                  <div class="empty-state">No hay clientes que coincidan con el filtro.</div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <div>
+          <h3 class="card-title">Últimos movimientos</h3>
+          <p class="card-subtitle">Ventas fiadas y pagos.</p>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Fecha</th>
+              <th>Cliente</th>
+              <th>Tipo</th>
+              <th class="num">Monto</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (movimiento of movimientos; track movimiento.id) {
+              <tr>
+                <td>
+                  {{ movimiento.fecha | date: 'dd/MM' }}
+                  <span class="sub">{{ movimiento.fecha | date: 'HH:mm' }}</span>
+                </td>
+                <td class="strong">{{ movimiento.cliente }}</td>
+                <td>
+                  <span
+                    class="badge"
+                    [class.badge-ok]="movimiento.tipo === 'Pago'"
+                    [class.badge-warn]="movimiento.tipo === 'Venta fiada'">
+                    {{ movimiento.tipo }}
+                  </span>
+                </td>
+                <td class="num strong">
+                  {{ movimiento.monto | currency: 'ARS' : 'symbol-narrow' }}
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+</div>
+
+@if (modalAbierto) {
+  @if (clienteSeleccionado; as cliente) {
+  <div class="modal-backdrop" (click)="cerrarModal()">
+    <div class="modal" (click)="$event.stopPropagation()">
+      <form (ngSubmit)="registrarPago()">
+        <div class="modal-head">
+          <div>
+            <h3>Registrar pago</h3>
+            <p>{{ cliente.nombre }} · deuda actual
+              {{ cliente.deuda | currency: 'ARS' : 'symbol-narrow' }}</p>
+          </div>
+          <button class="modal-close" type="button" aria-label="Cerrar" (click)="cerrarModal()">
+            ×
+          </button>
+        </div>
+
+        <div class="modal-body">
+          <label class="form-field">
+            <span>Monto del pago</span>
+            <input
+              type="number"
+              name="monto"
+              min="0"
+              step="0.01"
+              [(ngModel)]="monto"
+              placeholder="0,00" />
+          </label>
+
+          <div class="pago-acciones">
+            <button class="btn btn-ghost btn-sm" type="button" (click)="pagarTotal()">
+              Pagar total ({{ cliente.deuda | currency: 'ARS' : 'symbol-narrow' }})
+            </button>
+          </div>
+
+          @if (!montoValido) {
+            <p class="form-error">
+              Ingresá un monto mayor a cero y menor o igual a la deuda.
+            </p>
+          }
+        </div>
+
+        <div class="modal-foot">
+          <button class="btn btn-ghost" type="button" (click)="cerrarModal()">Cancelar</button>
+          <button class="btn btn-primary" type="submit" [disabled]="!montoValido">
+            Confirmar pago
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+  }
+}
+
+@if (toast) {
+  <div class="toast" role="status">{{ toast }}</div>
+}

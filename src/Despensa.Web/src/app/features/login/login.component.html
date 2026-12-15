@@ -1,0 +1,47 @@
+﻿<div class="login-page">
+  <div class="login-card">
+    <div class="brand">
+      <div class="brand-mark">D</div>
+      <div>
+        <p class="brand-name">Despensa</p>
+        <p class="brand-subtitle">Sistema de gestión</p>
+      </div>
+    </div>
+
+    <h1>Iniciar sesión</h1>
+    <p class="description">Ingresá con tu cuenta para acceder al panel.</p>
+
+    <form (ngSubmit)="onSubmit()" #loginForm="ngForm" class="form">
+      <label class="field">
+        <span>Usuario</span>
+        <input
+          type="text"
+          name="usuario"
+          [(ngModel)]="usuario"
+          required
+          placeholder="admin"
+          autocomplete="username" />
+      </label>
+
+      <label class="field">
+        <span>Contraseña</span>
+        <input
+          type="password"
+          name="password"
+          [(ngModel)]="password"
+          required
+          placeholder="Tu contraseña"
+          autocomplete="current-password" />
+      </label>
+
+      @if (error) {
+        <div class="error-message">{{ error }}</div>
+      }
+
+      <button type="submit" class="submit-btn" [disabled]="loading || !!loginForm.invalid">
+        {{ loading ? 'Ingresando...' : 'Ingresar' }}
+      </button>
+    </form>
+  </div>
+</div>
+

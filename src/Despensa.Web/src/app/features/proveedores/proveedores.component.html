@@ -1,0 +1,318 @@
+<div class="page">
+  <div class="page-intro">
+    <div>
+      <h2>Proveedores y compras</h2>
+      <p>
+        Agenda de proveedores y registro de compras de mercadería. Las compras recibidas son
+        las que van a generar entradas de stock.
+      </p>
+    </div>
+
+    <div class="page-actions">
+      <button class="btn btn-ghost" type="button" (click)="abrirNuevoProveedor()">
+        + Nuevo proveedor
+      </button>
+      <button class="btn btn-primary" type="button" (click)="abrirNuevaCompra()">
+        + Registrar compra
+      </button>
+    </div>
+  </div>
+
+  <div class="stat-grid">
+    <div class="stat-card">
+      <span class="stat-label">Proveedores activos</span>
+      <span class="stat-value">{{ proveedoresActivos }}</span>
+      <span class="stat-note">de {{ proveedores.length }} en la agenda</span>
+    </div>
+    <div class="stat-card">
+      <span class="stat-label">Compras registradas</span>
+      <span class="stat-value">{{ compras.length }}</span>
+      <span class="stat-note">Historial de compras</span>
+    </div>
+    <div class="stat-card">
+      <span class="stat-label">Pendientes de recibir</span>
+      <span class="stat-value">{{ comprasPendientes }}</span>
+      <span class="stat-note" [class.warn]="comprasPendientes > 0">Aún no ingresaron al stock</span>
+    </div>
+    <div class="stat-card">
+      <span class="stat-label">Total comprado</span>
+      <span class="stat-value">{{ totalComprado | currency: 'ARS' : 'symbol-narrow' }}</span>
+      <span class="stat-note">Según las compras del historial</span>
+    </div>
+  </div>
+
+  <section class="card">
+    <div class="tabs">
+      <button
+        class="tab"
+        type="button"
+        [class.active]="pestana === 'proveedores'"
+        (click)="pestana = 'proveedores'">
+        Proveedores ({{ proveedores.length }})
+      </button>
+      <button
+        class="tab"
+        type="button"
+        [class.active]="pestana === 'compras'"
+        (click)="pestana = 'compras'">
+        Compras ({{ compras.length }})
+      </button>
+    </div>
+
+    @if (pestana === 'proveedores') {
+      <div class="table-wrap tab-gap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Proveedor</th>
+              <th>Contacto</th>
+              <th>Última compra</th>
+              <th class="num">Saldo</th>
+              <th>Estado</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (proveedor of proveedores; track proveedor.id) {
+              <tr>
+                <td>
+                  <span class="strong">{{ proveedor.nombre }}</span>
+                  <span class="sub">{{ proveedor.rubro }}</span>
+                </td>
+                <td>
+                  <span class="strong">{{ proveedor.contacto }}</span>
+                  <span class="sub">{{ proveedor.telefono }}</span>
+                </td>
+                <td>
+                  @if (proveedor.ultimaCompra) {
+                    {{ proveedor.ultimaCompra | date: 'dd/MM/yyyy' }}
+                  } @else {
+                    <span class="muted">—</span>
+                  }
+                </td>
+                <td class="num strong">
+                  {{ proveedor.saldo | currency: 'ARS' : 'symbol-narrow' }}
+                </td>
+                <td>
+                  <span
+                    class="badge"
+                    [class.badge-ok]="proveedor.activo"
+                    [class.badge-muted]="!proveedor.activo">
+                    {{ proveedor.activo ? 'Activo' : 'Inactivo' }}
+                  </span>
+                </td>
+                <td>
+                  <div class="actions">
+                    <button
+                      class="btn btn-ghost btn-sm"
+                      type="button"
+                      (click)="abrirNuevaCompra(proveedor)">
+                      Registrar compra
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    } @else {
+      <div class="table-wrap tab-gap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Fecha</th>
+              <th>Proveedor</th>
+              <th>Comprobante</th>
+              <th class="num">Ítems</th>
+              <th class="num">Total</th>
+              <th>Estado</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (compra of compras; track compra.id) {
+              <tr>
+                <td>
+                  {{ compra.fecha | date: 'dd/MM' }}
+                  <span class="sub">{{ compra.fecha | date: 'HH:mm' }}</span>
+                </td>
+                <td class="strong">{{ compra.proveedor }}</td>
+                <td>{{ compra.comprobante }}</td>
+                <td class="num">{{ compra.items }}</td>
+                <td class="num strong">{{ compra.total | currency: 'ARS' : 'symbol-narrow' }}</td>
+                <td>
+                  <span
+                    class="badge"
+                    [class.badge-ok]="compra.estado === 'Recibida'"
+                    [class.badge-warn]="compra.estado === 'Pendiente'">
+                    {{ compra.estado }}
+                  </span>
+                </td>
+                <td>
+                  <div class="actions">
+                    @if (compra.estado === 'Pendiente') {
+                      <button
+                        class="btn btn-ghost btn-sm"
+                        type="button"
+                        (click)="marcarRecibida(compra)">
+                        Marcar recibida
+                      </button>
+                    } @else {
+                      <span class="muted recibida-text">Recibida</span>
+                    }
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </section>
+</div>
+
+@if (modalProveedor) {
+  <div class="modal-backdrop" (click)="cerrarProveedor()">
+    <div class="modal" (click)="$event.stopPropagation()">
+      <form (ngSubmit)="guardarProveedor()">
+        <div class="modal-head">
+          <div>
+            <h3>Nuevo proveedor</h3>
+            <p>Datos básicos para la agenda de proveedores.</p>
+          </div>
+          <button class="modal-close" type="button" aria-label="Cerrar" (click)="cerrarProveedor()">
+            ×
+          </button>
+        </div>
+
+        <div class="modal-body">
+          <div class="form-grid">
+            <label class="form-field full">
+              <span>Nombre</span>
+              <input
+                type="text"
+                name="nombre"
+                [(ngModel)]="formularioProveedor.nombre"
+                placeholder="Ej.: Distribuidora del Sur"
+                required />
+            </label>
+
+            <label class="form-field">
+              <span>Rubro</span>
+              <input
+                type="text"
+                name="rubro"
+                [(ngModel)]="formularioProveedor.rubro"
+                placeholder="Ej.: Almacén" />
+            </label>
+
+            <label class="form-field">
+              <span>Contacto</span>
+              <input
+                type="text"
+                name="contacto"
+                [(ngModel)]="formularioProveedor.contacto"
+                placeholder="Nombre y apellido" />
+            </label>
+
+            <label class="form-field full">
+              <span>Teléfono</span>
+              <input
+                type="tel"
+                name="telefono"
+                [(ngModel)]="formularioProveedor.telefono"
+                placeholder="11 4444-0000" />
+            </label>
+          </div>
+
+          @if (!proveedorFormularioValido) {
+            <p class="form-error">El nombre del proveedor es obligatorio.</p>
+          }
+        </div>
+
+        <div class="modal-foot">
+          <button class="btn btn-ghost" type="button" (click)="cerrarProveedor()">Cancelar</button>
+          <button class="btn btn-primary" type="submit" [disabled]="!proveedorFormularioValido">
+            Agregar proveedor
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+}
+
+@if (modalCompra) {
+  <div class="modal-backdrop" (click)="cerrarCompra()">
+    <div class="modal" (click)="$event.stopPropagation()">
+      <form (ngSubmit)="guardarCompra()">
+        <div class="modal-head">
+          <div>
+            <h3>Registrar compra</h3>
+            <p>Cuando la marques como recibida va a generar la entrada de stock.</p>
+          </div>
+          <button class="modal-close" type="button" aria-label="Cerrar" (click)="cerrarCompra()">
+            ×
+          </button>
+        </div>
+
+        <div class="modal-body">
+          <div class="form-grid">
+            <label class="form-field full">
+              <span>Proveedor</span>
+              <select name="proveedor" [(ngModel)]="formularioCompra.proveedorId">
+                <option [ngValue]="null">Elegí un proveedor…</option>
+                @for (proveedor of proveedores; track proveedor.id) {
+                  <option [ngValue]="proveedor.id">{{ proveedor.nombre }}</option>
+                }
+              </select>
+            </label>
+
+            <label class="form-field">
+              <span>Comprobante</span>
+              <input
+                type="text"
+                name="comprobante"
+                [(ngModel)]="formularioCompra.comprobante"
+                placeholder="Ej.: FC A-0001-000500" />
+            </label>
+
+            <label class="form-field">
+              <span>Total</span>
+              <input
+                type="number"
+                name="total"
+                min="0"
+                step="0.01"
+                [(ngModel)]="formularioCompra.total"
+                placeholder="0,00" />
+            </label>
+
+            <label class="form-field full">
+              <span>Estado</span>
+              <select name="estado" [(ngModel)]="formularioCompra.estado">
+                <option value="Pendiente">Pendiente de recibir</option>
+                <option value="Recibida">Recibida</option>
+              </select>
+            </label>
+          </div>
+
+          @if (!compraValida) {
+            <p class="form-error">Elegí un proveedor e ingresá un total mayor a cero.</p>
+          }
+        </div>
+
+        <div class="modal-foot">
+          <button class="btn btn-ghost" type="button" (click)="cerrarCompra()">Cancelar</button>
+          <button class="btn btn-primary" type="submit" [disabled]="!compraValida">
+            Registrar compra
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+}
+
+@if (toast) {
+  <div class="toast" role="status">{{ toast }}</div>
+}

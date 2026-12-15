@@ -1,0 +1,61 @@
+﻿<div class="layout">
+  <aside class="sidebar">
+    <a class="sidebar-brand" routerLink="/admin">
+      <span class="brand-mark">D</span>
+      <span class="brand-name">Despensa</span>
+    </a>
+
+    <nav class="nav" aria-label="Módulos">
+      <p class="nav-section">Módulos</p>
+
+      @for (item of navItems; track item.route) {
+        <a
+          class="nav-item"
+          [routerLink]="item.route"
+          routerLinkActive="active"
+          [routerLinkActiveOptions]="{ exact: item.exact ?? false }">
+          <svg
+            class="nav-icon"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.7"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true">
+            @for (path of item.paths; track $index) {
+              <path [attr.d]="path" />
+            }
+          </svg>
+          <span>{{ item.label }}</span>
+        </a>
+      }
+    </nav>
+
+    <div class="sidebar-footer">
+      <p class="sidebar-note">Productos y Ventas y caja conectados a la API</p>
+      <p class="sidebar-note muted-note">Resto de los módulos: demostración</p>
+    </div>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <div>
+        <p class="page-kicker">{{ pageKicker() }}</p>
+        <h1 class="page-title">{{ pageTitle() }}</h1>
+      </div>
+
+      <div class="user-area">
+        <div class="user-info">
+          <span class="user-name">{{ session?.nombre }}</span>
+          <span class="user-role">{{ session?.rol }}</span>
+        </div>
+        <button class="logout-btn" type="button" (click)="logout()">Cerrar sesión</button>
+      </div>
+    </header>
+
+    <main class="content">
+      <router-outlet />
+    </main>
+  </div>
+</div>

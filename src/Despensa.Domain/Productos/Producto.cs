@@ -1,0 +1,262 @@
+using Despensa.Domain.Common;
+
+namespace Despensa.Domain.Productos;
+
+public sealed class Producto
+{
+    public const int NombreMaxLength = 120;
+    public const int CodigoBarrasMaxLength = 40;
+    public const int CategoriaMaxLength = 60;
+    public const decimal PrecioMaximo = 99_999_999.99m;
+    public const decimal CantidadMaxima = 999_999_999.999m;
+
+    public Guid Id { get; private set; }
+    public string Nombre { get; private set; } = string.Empty;
+    public string? CodigoBarras { get; private set; }
+    public string Categoria { get; private set; } = string.Empty;
+    public decimal PrecioVenta { get; private set; }
+    public TipoVenta TipoVenta { get; private set; }
+    public decimal StockActual { get; private set; }
+    public decimal StockMinimo { get; private set; }
+    public bool Activo { get; private set; }
+    public DateTime FechaCreacionUtc { get; private set; }
+    public DateTime FechaActualizacionUtc { get; private set; }
+
+    private Producto()
+    {
+    }
+
+    public static Producto Crear(
+        string nombre,
+        string? codigoBarras,
+        string categoria,
+        decimal precioVenta,
+        TipoVenta tipoVenta,
+        decimal stockInicial,
+        decimal stockMinimo)
+    {
+        var ahora = DateTime.UtcNow;
+
+        var producto = new Producto
+        {
+            Id = Guid.NewGuid(),
+            Activo = true,
+            FechaCreacionUtc = ahora,
+            FechaActualizacionUtc = ahora
+        };
+
+        producto.DefinirDatos(nombre, codigoBarras, categoria, precioVenta, tipoVenta, stockMinimo);
+        producto.StockActual = ValidarCantidad(stockInicial, "El stock inicial");
+
+        return producto;
+    }
+
+    /// <summary>
+    /// Actualiza los datos del catálogo. El stock no se toca: se modifica únicamente
+    /// a través de movimientos de stock.
+    /// </summary>
+    public void Actualizar(
+        string nombre,
+        string? codigoBarras,
+        string categoria,
+        decimal precioVenta,
+        TipoVenta tipoVenta,
+        decimal stockMinimo)
+    {
+        DefinirDatos(nombre, codigoBarras, categoria, precioVenta, tipoVenta, stockMinimo);
+        FechaActualizacionUtc = DateTime.UtcNow;
+    }
+
+    public void Activar()
+    {
+        Activo = true;
+        FechaActualizacionUtc = DateTime.UtcNow;
+    }
+
+    public void Desactivar()
+    {
+        Activo = false;
+        FechaActualizacionUtc = DateTime.UtcNow;
+    }
+
+    /// <summary>
+    /// Descuenta stock por una salida (por ejemplo, una venta). El stock solo cambia
+    /// a través de operaciones como esta, que en la aplicación se acompañan con un movimiento.
+    /// </summary>
+    public void DescontarStock(decimal cantidad)
+    {
+        if (cantidad <= 0)
+        {
+            throw new BusinessRuleException(
+                "producto_cantidad_invalida",
+                "La cantidad a descontar debe ser mayor a cero.");
+        }
+
+        if (cantidad > CantidadMaxima)
+        {
+            throw new BusinessRuleException(
+                "producto_cantidad_invalida",
+                "La cantidad a descontar supera el máximo permitido.");
+        }
+
+        if (decimal.Round(cantidad, 3) != cantidad)
+        {
+            throw new BusinessRuleException(
+                "producto_cantidad_invalida",
+                "La cantidad a descontar no puede tener más de 3 decimales.");
+        }
+
+        if (cantidad > StockActual)
+        {
+            throw new BusinessRuleException(
+                "producto_stock_insuficiente",
+                $"No hay stock suficiente de '{Nombre}'. Disponible: {StockActual:0.###}, solicitado: {cantidad:0.###}.");
+        }
+
+        StockActual -= cantidad;
+        FechaActualizacionUtc = DateTime.UtcNow;
+    }
+
+    /// <summary>
+    /// Repone stock (por ejemplo, al anular una venta). Se acompaña con un movimiento de entrada.
+    /// </summary>
+    public void ReponerStock(decimal cantidad)
+    {
+        if (cantidad <= 0)
+        {
+            throw new BusinessRuleException(
+                "producto_cantidad_invalida",
+                "La cantidad a reponer debe ser mayor a cero.");
+        }
+
+        if (decimal.Round(cantidad, 3) != cantidad)
+        {
+            throw new BusinessRuleException(
+                "producto_cantidad_invalida",
+                "La cantidad a reponer no puede tener más de 3 decimales.");
+        }
+
+        if (StockActual + cantidad > CantidadMaxima)
+        {
+            throw new BusinessRuleException(
+                "producto_cantidad_invalida",
+                "El stock resultante supera el máximo permitido.");
+        }
+
+        StockActual += cantidad;
+        FechaActualizacionUtc = DateTime.UtcNow;
+    }
+
+    private void DefinirDatos(
+        string nombre,
+        string? codigoBarras,
+        string categoria,
+        decimal precioVenta,
+        TipoVenta tipoVenta,
+        decimal stockMinimo)
+    {
+        var nombreNormalizado = (nombre ?? string.Empty).Trim();
+        if (nombreNormalizado.Length < 2)
+        {
+            throw new BusinessRuleException(
+                "producto_nombre_invalido",
+                "El nombre del producto debe tener al menos 2 caracteres.");
+        }
+
+        if (nombreNormalizado.Length > NombreMaxLength)
+        {
+            throw new BusinessRuleException(
+                "producto_nombre_invalido",
+                $"El nombre del producto no puede superar los {NombreMaxLength} caracteres.");
+        }
+
+        var codigoNormalizado = (codigoBarras ?? string.Empty).Trim();
+        if (codigoNormalizado.Length == 0)
+        {
+            codigoNormalizado = null;
+        }
+
+        if (codigoNormalizado is not null && codigoNormalizado.Length > CodigoBarrasMaxLength)
+        {
+            throw new BusinessRuleException(
+                "producto_codigo_barras_invalido",
+                $"El código de barras no puede superar los {CodigoBarrasMaxLength} caracteres.");
+        }
+
+        var categoriaNormalizada = (categoria ?? string.Empty).Trim();
+        if (categoriaNormalizada.Length == 0)
+        {
+            throw new BusinessRuleException(
+                "producto_categoria_invalida",
+                "La categoría del producto es obligatoria.");
+        }
+
+        if (categoriaNormalizada.Length > CategoriaMaxLength)
+        {
+            throw new BusinessRuleException(
+                "producto_categoria_invalida",
+                $"La categoría no puede superar los {CategoriaMaxLength} caracteres.");
+        }
+
+        if (precioVenta <= 0)
+        {
+            throw new BusinessRuleException(
+                "producto_precio_invalido",
+                "El precio de venta debe ser mayor a cero.");
+        }
+
+        if (precioVenta > PrecioMaximo)
+        {
+            throw new BusinessRuleException(
+                "producto_precio_invalido",
+                $"El precio de venta no puede superar los {PrecioMaximo:N2}.");
+        }
+
+        if (decimal.Round(precioVenta, 2) != precioVenta)
+        {
+            throw new BusinessRuleException(
+                "producto_precio_invalido",
+                "El precio de venta no puede tener más de 2 decimales.");
+        }
+
+        if (!Enum.IsDefined(tipoVenta))
+        {
+            throw new BusinessRuleException(
+                "producto_tipo_venta_invalido",
+                "La forma de venta debe ser 'Unidad' o 'Peso'.");
+        }
+
+        Nombre = nombreNormalizado;
+        CodigoBarras = codigoNormalizado;
+        Categoria = categoriaNormalizada;
+        PrecioVenta = precioVenta;
+        TipoVenta = tipoVenta;
+        StockMinimo = ValidarCantidad(stockMinimo, "El stock mínimo");
+    }
+
+    private static decimal ValidarCantidad(decimal cantidad, string descripcion)
+    {
+        if (cantidad < 0)
+        {
+            throw new BusinessRuleException(
+                "producto_cantidad_invalida",
+                $"{descripcion} no puede ser negativo.");
+        }
+
+        if (cantidad > CantidadMaxima)
+        {
+            throw new BusinessRuleException(
+                "producto_cantidad_invalida",
+                $"{descripcion} supera el máximo permitido.");
+        }
+
+        if (decimal.Round(cantidad, 3) != cantidad)
+        {
+            throw new BusinessRuleException(
+                "producto_cantidad_invalida",
+                $"{descripcion} no puede tener más de 3 decimales.");
+        }
+
+        return cantidad;
+    }
+}
