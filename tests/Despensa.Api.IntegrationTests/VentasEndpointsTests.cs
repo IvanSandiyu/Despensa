@@ -68,7 +68,8 @@ public sealed class VentasEndpointsTests
         var request = new CrearVentaRequest(
             cliente,
             medioPago,
-            lineas.Select(linea => new CrearVentaLineaRequest(linea.ProductoId, linea.Cantidad)).ToList());
+            lineas.Select(linea => new CrearVentaLineaRequest(linea.ProductoId, linea.Cantidad)).ToList(),
+            null);
 
         var response = await Cliente.PostAsJsonAsync("/api/ventas", request);
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
@@ -228,22 +229,47 @@ public sealed class VentasEndpointsTests
     }
 
     [DockerFact]
-    public async Task Post_VentaFiada_RequiereClienteYRegistraMovimientoFiado()
+    public async Task Post_VentaFiada_RequiereClienteRegistradoYActualizaDeudaYMovimientos()
     {
         var producto = await CrearProductoAsync(precio: 1500m, stockInicial: 5m);
 
         var sinCliente = await Cliente.PostAsJsonAsync(
             "/api/ventas",
-            new CrearVentaRequest(null, "Fiado", [new CrearVentaLineaRequest(producto.Id, 1m)]));
+            new CrearVentaRequest("María González", "Fiado", [new CrearVentaLineaRequest(producto.Id, 1m)], null));
         Assert.Equal(HttpStatusCode.BadRequest, sinCliente.StatusCode);
         var error = await sinCliente.Content.ReadFromJsonAsync<ErrorDto>(JsonOpciones);
         Assert.Equal("venta_cliente_fiado_requerido", error!.Code);
         Assert.Equal(5m, await ObtenerStockAsync(producto.Id));
 
-        var venta = await CrearVentaAsync("María González", "Fiado", (producto.Id, 2m));
-        Assert.Equal("María González", venta.Cliente);
+        var nombreCliente = $"Cliente fiado {Guid.NewGuid():N}";
+        var crearCliente = await Cliente.PostAsJsonAsync(
+            "/api/fiado/clientes",
+            new CrearClienteFiadoRequest(nombreCliente, "351 555-0100"));
+        Assert.Equal(HttpStatusCode.Created, crearCliente.StatusCode);
+        var clienteFiado = await crearCliente.Content.ReadFromJsonAsync<ClienteFiadoDto>(JsonOpciones);
+        Assert.NotNull(clienteFiado);
+
+        var response = await Cliente.PostAsJsonAsync(
+            "/api/ventas",
+            new CrearVentaRequest(
+                null,
+                "Fiado",
+                [new CrearVentaLineaRequest(producto.Id, 2m)],
+                clienteFiado!.Id));
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var venta = await response.Content.ReadFromJsonAsync<VentaDto>(JsonOpciones);
+        Assert.NotNull(venta);
+        Assert.Equal(nombreCliente, venta!.Cliente);
+        Assert.Equal(clienteFiado.Id, venta.ClienteFiadoId);
         Assert.Equal("Fiado", venta.MedioPago);
+        Assert.Equal(3000m, venta.Total);
         Assert.Equal(3m, await ObtenerStockAsync(producto.Id));
+
+        var clienteActualizado = await Cliente.GetFromJsonAsync<ClienteFiadoDto>(
+            $"/api/fiado/clientes/{clienteFiado.Id}",
+            JsonOpciones);
+        Assert.NotNull(clienteActualizado);
+        Assert.Equal(3000m, clienteActualizado!.Deuda);
 
         using var scope = _fixture.Factory!.Services.CreateScope();
         var dbContext = scope.ServiceProvider.GetRequiredService<DespensaDbContext>();
@@ -251,6 +277,49 @@ public sealed class VentasEndpointsTests
         Assert.Equal(MedioPago.Fiado, movimientoCaja.MedioPago);
         Assert.Equal(TipoMovimientoCaja.Ingreso, movimientoCaja.Tipo);
         Assert.Equal(3000m, movimientoCaja.Monto);
+
+        var movimientoFiado = await dbContext.MovimientosFiado.SingleAsync(x => x.VentaId == venta.Id);
+        Assert.Equal(clienteFiado.Id, movimientoFiado.ClienteFiadoId);
+        Assert.Equal(Despensa.Domain.Fiado.TipoMovimientoFiado.VentaFiada, movimientoFiado.Tipo);
+        Assert.Equal(3000m, movimientoFiado.Monto);
+    }
+
+    [DockerFact]
+    public async Task Anular_VentaFiada_RevierteDeudaYRegistraMovimientoDeAnulacion()
+    {
+        var producto = await CrearProductoAsync(precio: 1000m, stockInicial: 5m);
+        var crearCliente = await Cliente.PostAsJsonAsync(
+            "/api/fiado/clientes",
+            new CrearClienteFiadoRequest($"Cliente anulación {Guid.NewGuid():N}", null));
+        var clienteFiado = await crearCliente.Content.ReadFromJsonAsync<ClienteFiadoDto>(JsonOpciones);
+        Assert.NotNull(clienteFiado);
+
+        var crearVenta = await Cliente.PostAsJsonAsync(
+            "/api/ventas",
+            new CrearVentaRequest(null, "Fiado", [new CrearVentaLineaRequest(producto.Id, 2m)], clienteFiado!.Id));
+        Assert.Equal(HttpStatusCode.Created, crearVenta.StatusCode);
+        var venta = await crearVenta.Content.ReadFromJsonAsync<VentaDto>(JsonOpciones);
+        Assert.NotNull(venta);
+
+        var anular = await Cliente.PostAsync($"/api/ventas/{venta!.Id}/anular", content: null);
+        Assert.Equal(HttpStatusCode.OK, anular.StatusCode);
+        Assert.Equal(5m, await ObtenerStockAsync(producto.Id));
+
+        var clienteActualizado = await Cliente.GetFromJsonAsync<ClienteFiadoDto>(
+            $"/api/fiado/clientes/{clienteFiado.Id}",
+            JsonOpciones);
+        Assert.NotNull(clienteActualizado);
+        Assert.Equal(0m, clienteActualizado!.Deuda);
+
+        using var scope = _fixture.Factory!.Services.CreateScope();
+        var dbContext = scope.ServiceProvider.GetRequiredService<DespensaDbContext>();
+        var movimientosFiado = await dbContext.MovimientosFiado
+            .Where(x => x.VentaId == venta.Id)
+            .OrderBy(x => x.FechaUtc)
+            .ToListAsync();
+        Assert.Equal(2, movimientosFiado.Count);
+        Assert.Contains(movimientosFiado, m => m.Tipo == Despensa.Domain.Fiado.TipoMovimientoFiado.VentaFiada);
+        Assert.Contains(movimientosFiado, m => m.Tipo == Despensa.Domain.Fiado.TipoMovimientoFiado.AnulacionVenta);
     }
 
     [DockerFact]
@@ -384,7 +453,21 @@ public sealed class VentasEndpointsTests
     public sealed record CrearVentaRequest(
         string? Cliente,
         string MedioPago,
-        List<CrearVentaLineaRequest> Lineas);
+        List<CrearVentaLineaRequest> Lineas,
+        Guid? ClienteFiadoId = null);
+
+    public sealed record CrearClienteFiadoRequest(
+        string Nombre,
+        string? Telefono);
+
+    public sealed record ClienteFiadoDto(
+        Guid Id,
+        string Nombre,
+        string? Telefono,
+        decimal Deuda,
+        bool Activo,
+        DateTime FechaCreacionUtc,
+        DateTime FechaActualizacionUtc);
 
     public sealed record CrearVentaLineaRequest(Guid ProductoId, decimal Cantidad);
 
@@ -402,6 +485,7 @@ public sealed class VentasEndpointsTests
         string NumeroComprobante,
         DateTime FechaUtc,
         string Cliente,
+        Guid? ClienteFiadoId,
         string MedioPago,
         string Estado,
         decimal Total,

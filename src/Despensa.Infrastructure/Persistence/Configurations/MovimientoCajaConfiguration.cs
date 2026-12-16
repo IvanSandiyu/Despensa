@@ -13,7 +13,7 @@ public sealed class MovimientoCajaConfiguration : IEntityTypeConfiguration<Movim
         builder.HasKey(x => x.Id);
 
         builder.Property(x => x.FechaUtc).IsRequired();
-        builder.Property(x => x.VentaId).IsRequired();
+        builder.Property(x => x.VentaId);
         builder.Property(x => x.Tipo).HasConversion<int>().IsRequired();
         builder.Property(x => x.MedioPago).HasConversion<int>().IsRequired();
         builder.Property(x => x.Monto).HasColumnType("decimal(18,2)").IsRequired();

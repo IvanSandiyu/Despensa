@@ -22,7 +22,7 @@ tests/
 
 - .NET SDK 10+
 - SQL Server (instancia accesible en `localhost`, base `Despensa`)
-- Node.js 22+ (para el frontend)
+- Node.js 22.12+ (para el frontend, Angular 21)
 - Docker (opcional, para los tests de integración con Testcontainers)
 
 ## Configuración (secretos)
@@ -32,9 +32,11 @@ La cadena de conexión y la clave JWT **no se suben al repositorio**. Se configu
 ```powershell
 dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Server=localhost;Database=Despensa;User Id=sa;Password=****;TrustServerCertificate=True;" --project src/Despensa.Api
 dotnet user-secrets set "Jwt:Key" "<clave de al menos 32 caracteres>" --project src/Despensa.Api
+dotnet user-secrets set "Seed:AdminUsuario" "admin" --project src/Despensa.Api
+dotnet user-secrets set "Seed:AdminPassword" "<contraseña de al menos 12 caracteres>" --project src/Despensa.Api
 ```
 
-En producción se pueden usar variables de entorno: `ConnectionStrings__DefaultConnection` y `Jwt__Key`.
+En producción se pueden usar variables de entorno: `ConnectionStrings__DefaultConnection`, `Jwt__Key`, `Seed__AdminUsuario`, `Seed__AdminPassword` y `AllowedHosts` (por defecto la API solo acepta `localhost` y `127.0.0.1`; agregá el dominio real en producción). `Cors:Origins` debe contener orígenes `http/https` explícitos del frontend (se rechaza `*`).
 
 ## Ejecutar
 
@@ -51,7 +53,11 @@ cd src/Despensa.Web
 npm start
 ```
 
-La API aplica las migraciones de EF Core al iniciar, genera el usuario inicial `admin` / `Admin1234!` (cambiar en producción) y, en desarrollo, carga un catálogo de 18 productos de ejemplo si la tabla `Productos` está vacía (`Seed:DemoProducts` en `appsettings.Development.json`).
+La API aplica las migraciones de EF Core al iniciar y, en desarrollo, carga un catálogo de 18 productos de ejemplo si la tabla `Productos` está vacía (`Seed:DemoProducts` en `appsettings.Development.json`).
+
+El usuario administrador inicial se crea únicamente si configurás `Seed:AdminUsuario` y `Seed:AdminPassword` (la contraseña debe tener al menos 12 caracteres y no puede ser la contraseña histórica por defecto). No hay credenciales fijas en el código. Si tu base local ya existía con el usuario `admin` y la contraseña por defecto anterior, configurá `Seed:AdminUsuario=admin` y una `Seed:AdminPassword` nueva para rotarla automáticamente en el próximo arranque.
+
+El frontend toma la URL de la API desde `src/environments/environment.ts` en desarrollo (`http://localhost:5164/api`) y desde `src/environments/environment.production.ts` en producción (`/api`, mismo origen). Además, en producción se puede sobrescribir sin recompilar editando `config.js` en `dist/despensa.web/browser/config.js` (`apiUrl`). Si apuntás a otro dominio, agregá ese origen a `connect-src` en la CSP de `src/index.html` o configurá la cabecera CSP desde el servidor/proxy.
 
 Para crear migraciones nuevas (el manifiesto de herramientas locales ya está en el repo):
 
@@ -113,8 +119,12 @@ dotnet test Despensa.slnx
 
 ## Seguridad
 
-- Autenticación por cookie `HttpOnly` + `SameSite=Lax` (el token JWT no es accesible desde JavaScript).
-- Rate limiting en login (10 intentos por minuto por IP).
-- CORS restringido a orígenes configurados (`Cors:Origins`).
-- Cabeceras de seguridad y HSTS/HTTPS en producción.
-- Contraseñas con BCrypt.
+- Autenticación por cookie `HttpOnly` + `SameSite=Lax` (el token JWT no es accesible desde JavaScript); en producción la cookie es siempre `Secure`.
+- El frontend no guarda la sesión en `localStorage`: mantiene solo el estado en memoria y lo valida contra `/api/auth/me` al cargar.
+- Sin credenciales fijas: el administrador inicial se crea desde `Seed:AdminUsuario` / `Seed:AdminPassword`.
+- Rate limiting en login (10 intentos por minuto por IP) y verificación BCrypt con tiempo constante para usuarios inexistentes.
+- Operaciones sensibles (alta/edición/baja de productos y proveedores, compras y condonación de deuda fiada) requieren rol `Admin`.
+- CORS restringido a orígenes configurados (`Cors:Origins`), sin `*`; `AllowedHosts` restringido por defecto a loopback.
+- Cabeceras de seguridad y HSTS/HTTPS en producción, más CSP básica en el `index.html` del frontend (para `frame-ancestors` y cabeceras completas conviene configurarlas también en el servidor/proxy que sirva el frontend).
+- Contraseñas con BCrypt; paquetes .NET actualizados a versiones sin vulnerabilidades conocidas.
+- `.gitignore` excluye secretos locales, `.env`, logs, bases de datos, certificados y artefactos de compilación.

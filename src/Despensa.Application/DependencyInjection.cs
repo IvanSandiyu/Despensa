@@ -1,9 +1,26 @@
 ﻿using Despensa.Application.Autenticacion.IniciarSesion;
+using Despensa.Application.Compras.CrearCompra;
+using Despensa.Application.Compras.ObtenerCompraPorId;
+using Despensa.Application.Compras.ObtenerCompras;
+using Despensa.Application.Compras.RecibirCompra;
+using Despensa.Application.Fiado.ActualizarClienteFiado;
+using Despensa.Application.Fiado.CambiarEstadoClienteFiado;
+using Despensa.Application.Fiado.CondonarDeudaFiado;
+using Despensa.Application.Fiado.CrearClienteFiado;
+using Despensa.Application.Fiado.ObtenerClienteFiadoPorId;
+using Despensa.Application.Fiado.ObtenerClientesFiado;
+using Despensa.Application.Fiado.ObtenerMovimientosFiado;
+using Despensa.Application.Fiado.RegistrarPagoFiado;
 using Despensa.Application.Productos.ActualizarProducto;
 using Despensa.Application.Productos.CambiarEstadoProducto;
 using Despensa.Application.Productos.CrearProducto;
 using Despensa.Application.Productos.ObtenerProductoPorId;
 using Despensa.Application.Productos.ObtenerProductos;
+using Despensa.Application.Proveedores.ActualizarProveedor;
+using Despensa.Application.Proveedores.CambiarEstadoProveedor;
+using Despensa.Application.Proveedores.CrearProveedor;
+using Despensa.Application.Proveedores.ObtenerProveedorPorId;
+using Despensa.Application.Proveedores.ObtenerProveedores;
 using Despensa.Application.Ventas.AnularVenta;
 using Despensa.Application.Ventas.CrearVenta;
 using Despensa.Application.Ventas.ObtenerVentaPorId;
@@ -42,6 +59,50 @@ public static class DependencyInjection
 
         services.AddScoped<ObtenerVentasHandler>();
         services.AddScoped<ObtenerVentaPorIdHandler>();
+
+        // Fiado
+        services.AddScoped<CrearClienteFiadoHandler>();
+        services.AddScoped<IValidator<CrearClienteFiadoCommand>, CrearClienteFiadoValidator>();
+
+        services.AddScoped<ActualizarClienteFiadoHandler>();
+        services.AddScoped<IValidator<ActualizarClienteFiadoCommand>, ActualizarClienteFiadoValidator>();
+
+        services.AddScoped<CambiarEstadoClienteFiadoHandler>();
+        services.AddScoped<IValidator<CambiarEstadoClienteFiadoCommand>, CambiarEstadoClienteFiadoValidator>();
+
+        services.AddScoped<ObtenerClientesFiadoHandler>();
+        services.AddScoped<ObtenerClienteFiadoPorIdHandler>();
+
+        services.AddScoped<RegistrarPagoFiadoHandler>();
+        services.AddScoped<IValidator<RegistrarPagoFiadoCommand>, RegistrarPagoFiadoValidator>();
+
+        services.AddScoped<CondonarDeudaFiadoHandler>();
+        services.AddScoped<IValidator<CondonarDeudaFiadoCommand>, CondonarDeudaFiadoValidator>();
+
+        services.AddScoped<ObtenerMovimientosFiadoHandler>();
+
+        // Proveedores
+        services.AddScoped<CrearProveedorHandler>();
+        services.AddScoped<IValidator<CrearProveedorCommand>, CrearProveedorValidator>();
+
+        services.AddScoped<ActualizarProveedorHandler>();
+        services.AddScoped<IValidator<ActualizarProveedorCommand>, ActualizarProveedorValidator>();
+
+        services.AddScoped<CambiarEstadoProveedorHandler>();
+        services.AddScoped<IValidator<CambiarEstadoProveedorCommand>, CambiarEstadoProveedorValidator>();
+
+        services.AddScoped<ObtenerProveedoresHandler>();
+        services.AddScoped<ObtenerProveedorPorIdHandler>();
+
+        // Compras
+        services.AddScoped<CrearCompraHandler>();
+        services.AddScoped<IValidator<CrearCompraCommand>, CrearCompraValidator>();
+
+        services.AddScoped<RecibirCompraHandler>();
+        services.AddScoped<IValidator<RecibirCompraCommand>, RecibirCompraValidator>();
+
+        services.AddScoped<ObtenerComprasHandler>();
+        services.AddScoped<ObtenerCompraPorIdHandler>();
 
         return services;
     }

@@ -228,18 +228,30 @@
 
         @if (medioPago === 'Fiado') {
           <label class="fiado-field">
-            <span>Cliente</span>
-            <input
+            <span>Cliente registrado</span>
+            <select
               class="fiado-input"
-              type="text"
               name="clienteFiado"
-              maxlength="150"
-              placeholder="Nombre del cliente"
-              [(ngModel)]="clienteFiado"
-              [disabled]="cobrando" />
+              [ngModel]="clienteFiadoId"
+              (ngModelChange)="clienteFiadoId = $event"
+              [disabled]="cobrando">
+              <option [ngValue]="null">Elegí un cliente…</option>
+              @for (cliente of clientesFiadoActivos; track cliente.id) {
+                <option [ngValue]="cliente.id">
+                  {{ cliente.nombre }} · deuda
+                  {{ cliente.deuda | currency: 'ARS' : 'symbol-narrow' }}
+                </option>
+              }
+            </select>
             <small class="fiado-hint">
-              El módulo Fiado todavía es demostración: la venta se registra en caja a nombre
-              del cliente, sin generar deuda.
+              La venta suma deuda en la cuenta corriente del cliente y registra el ingreso en
+              caja con medio Fiado.
+              @if (clientesFiadoActivos.length === 0) {
+                No hay clientes activos:
+                <a class="card-link" routerLink="/admin/fiado">agregá uno en Fiado</a>.
+              } @else {
+                <a class="card-link" routerLink="/admin/fiado">Administrar clientes fiados</a>
+              }
             </small>
           </label>
         }
@@ -260,8 +272,32 @@
       <div>
         <h3 class="card-title">Ventas recientes</h3>
         <p class="card-subtitle">
-          Las ventas anuladas quedan en el historial y no se pueden borrar.
+          Las ventas anuladas quedan en el historial y no se pueden borrar. Exportá el
+          historial en CSV por día, mes o año.
         </p>
+      </div>
+      <div class="export-actions">
+        <button
+          class="btn btn-ghost btn-sm"
+          type="button"
+          [disabled]="cargando || ventas.length === 0"
+          (click)="exportarVentas('dia')">
+          Exportar día
+        </button>
+        <button
+          class="btn btn-ghost btn-sm"
+          type="button"
+          [disabled]="cargando || ventas.length === 0"
+          (click)="exportarVentas('mes')">
+          Exportar mes
+        </button>
+        <button
+          class="btn btn-ghost btn-sm"
+          type="button"
+          [disabled]="cargando || ventas.length === 0"
+          (click)="exportarVentas('anio')">
+          Exportar año
+        </button>
       </div>
     </div>
 

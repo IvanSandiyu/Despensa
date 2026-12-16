@@ -15,6 +15,10 @@ public sealed class CrearVentaValidator : AbstractValidator<CrearVentaCommand>
             .MaximumLength(Venta.ClienteMaxLength)
                 .WithMessage($"El nombre del cliente no puede superar los {Venta.ClienteMaxLength} caracteres.");
 
+        RuleFor(x => x.ClienteFiadoId)
+            .Must((command, clienteFiadoId) => command.MedioPago == MedioPago.Fiado || !clienteFiadoId.HasValue)
+                .WithMessage("Solo las ventas fiadas pueden asociarse a una cuenta corriente.");
+
         RuleFor(x => x.Lineas)
             .NotEmpty().WithMessage("La venta debe incluir al menos un producto.");
 

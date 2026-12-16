@@ -1,6 +1,9 @@
 import { CurrencyPipe, DatePipe, DecimalPipe } from '@angular/common';
 import { Component, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
+import { descargarCsv, sufijoFechaLocal } from '../../core/csv';
+import { ClienteFiadoApi, FiadoService } from '../../core/fiado.service';
 import { ProductoApi, ProductosService } from '../../core/productos.service';
 import {
   CrearVentaPayload,
@@ -15,25 +18,29 @@ interface LineaCarrito {
   cantidad: number;
 }
 
+type PeriodoExportacionVentas = 'dia' | 'mes' | 'anio';
+
 @Component({
   selector: 'app-ventas',
-  imports: [CurrencyPipe, DatePipe, DecimalPipe, FormsModule],
+  imports: [CurrencyPipe, DatePipe, DecimalPipe, FormsModule, RouterLink],
   templateUrl: './ventas.component.html',
   styleUrl: './ventas.component.scss'
 })
 export class VentasComponent implements OnInit {
   private readonly productosService = inject(ProductosService);
   private readonly ventasService = inject(VentasService);
+  private readonly fiadoService = inject(FiadoService);
 
   readonly mediosPago = MEDIOS_PAGO;
 
   productos: ProductoApi[] = [];
   ventas: VentaApi[] = [];
+  clientesFiado: ClienteFiadoApi[] = [];
 
   busqueda = '';
   carrito: LineaCarrito[] = [];
   medioPago: MedioPago = 'Efectivo';
-  clienteFiado = '';
+  clienteFiadoId: string | null = null;
 
   cargando = false;
   errorCarga = '';
@@ -50,6 +57,10 @@ export class VentasComponent implements OnInit {
 
   get productosActivos(): ProductoApi[] {
     return this.productos.filter((producto) => producto.activo);
+  }
+
+  get clientesFiadoActivos(): ClienteFiadoApi[] {
+    return this.clientesFiado.filter((cliente) => cliente.activo);
   }
 
   get productosFiltrados(): ProductoApi[] {
@@ -97,12 +108,15 @@ export class VentasComponent implements OnInit {
     this.errorCarga = '';
 
     try {
-      const [productos, ventas] = await Promise.all([
+      const [productos, ventas, clientesFiado] = await Promise.all([
         this.productosService.listar(),
-        this.ventasService.listar()
+        this.ventasService.listar(),
+        this.fiadoService.listarClientes()
       ]);
       this.productos = productos;
       this.ventas = ventas;
+      this.clientesFiado = clientesFiado;
+      this.sincronizarClienteFiado();
       this.sincronizarCarrito();
     } catch (error) {
       this.errorCarga = this.mensajeError(error);
@@ -193,7 +207,7 @@ export class VentasComponent implements OnInit {
       return;
     }
     this.carrito = [];
-    this.clienteFiado = '';
+    this.clienteFiadoId = null;
   }
 
   elegirMedio(medio: MedioPago): void {
@@ -202,7 +216,7 @@ export class VentasComponent implements OnInit {
     }
     this.medioPago = medio;
     if (medio !== 'Fiado') {
-      this.clienteFiado = '';
+      this.clienteFiadoId = null;
     }
   }
 
@@ -211,9 +225,8 @@ export class VentasComponent implements OnInit {
       return;
     }
 
-    const cliente = this.clienteFiado.trim();
-    if (this.medioPago === 'Fiado' && cliente.length === 0) {
-      this.mostrarToast('Escribí el nombre del cliente para registrar la venta fiada.');
+    if (this.medioPago === 'Fiado' && this.clienteFiadoId === null) {
+      this.mostrarToast('Elegí el cliente registrado para registrar la venta fiada.');
       return;
     }
 
@@ -221,7 +234,8 @@ export class VentasComponent implements OnInit {
     this.errorOperacion = '';
 
     const payload: CrearVentaPayload = {
-      cliente: this.medioPago === 'Fiado' ? cliente : null,
+      cliente: null,
+      clienteFiadoId: this.medioPago === 'Fiado' ? this.clienteFiadoId : null,
       medioPago: this.medioPago,
       lineas: this.carrito.map((linea) => ({
         productoId: linea.producto.id,
@@ -233,8 +247,12 @@ export class VentasComponent implements OnInit {
       const venta = await this.ventasService.crear(payload);
       this.ventas = [venta, ...this.ventas];
       this.descontarStockLocal(venta);
+      const eraFiada = this.medioPago === 'Fiado';
       this.carrito = [];
-      this.clienteFiado = '';
+      this.clienteFiadoId = null;
+      if (eraFiada) {
+        await this.recargarClientesFiado();
+      }
       this.mostrarToast(
         `Venta ${venta.numeroComprobante} cobrada por ${this.formatearMoneda(venta.total)}.`
       );
@@ -260,6 +278,9 @@ export class VentasComponent implements OnInit {
       const anulada = await this.ventasService.anular(venta.id);
       this.ventas = this.ventas.map((item) => (item.id === anulada.id ? anulada : item));
       this.reponerStockLocal(anulada);
+      if (anulada.medioPago === 'Fiado') {
+        await this.recargarClientesFiado();
+      }
       this.mostrarToast(
         `Venta ${anulada.numeroComprobante} anulada. No se eliminó del historial.`
       );
@@ -268,6 +289,75 @@ export class VentasComponent implements OnInit {
     } finally {
       this.anulandoId = null;
     }
+  }
+
+  exportarVentas(periodo: PeriodoExportacionVentas): void {
+    const ahora = new Date();
+    const ventasPeriodo = this.ventas.filter((venta) => {
+      const fecha = new Date(venta.fechaUtc);
+
+      if (periodo === 'dia') {
+        return this.mismaFecha(fecha, ahora);
+      }
+
+      if (periodo === 'mes') {
+        return (
+          fecha.getFullYear() === ahora.getFullYear() &&
+          fecha.getMonth() === ahora.getMonth()
+        );
+      }
+
+      return fecha.getFullYear() === ahora.getFullYear();
+    });
+
+    if (ventasPeriodo.length === 0) {
+      const periodoTexto =
+        periodo === 'dia' ? 'hoy' : periodo === 'mes' ? 'este mes' : 'este año';
+      this.mostrarToast(`No hay ventas para exportar de ${periodoTexto}.`);
+      return;
+    }
+
+    const sufijo =
+      periodo === 'dia'
+        ? sufijoFechaLocal(ahora)
+        : periodo === 'mes'
+          ? `${ahora.getFullYear()}-${String(ahora.getMonth() + 1).padStart(2, '0')}`
+          : String(ahora.getFullYear());
+
+    descargarCsv(
+      `ventas-${periodo}-${sufijo}.csv`,
+      [
+        'Comprobante',
+        'Fecha',
+        'Cliente',
+        'Medio de pago',
+        'Estado',
+        'Fecha de anulación',
+        'Cantidad de ítems',
+        'Total',
+        'Detalle'
+      ],
+      ventasPeriodo.map((venta) => [
+        venta.numeroComprobante,
+        this.formatearFechaLocal(venta.fechaUtc),
+        venta.cliente,
+        venta.medioPago,
+        venta.estado,
+        venta.fechaAnulacionUtc ? this.formatearFechaLocal(venta.fechaAnulacionUtc) : '',
+        venta.cantidadItems,
+        venta.total.toFixed(2),
+        venta.lineas
+          .map(
+            (linea) =>
+              `${linea.cantidad} ${linea.tipoVenta === 'Peso' ? 'kg' : 'u.'} ${linea.nombreProducto}`
+          )
+          .join(' | ')
+      ])
+    );
+
+    const periodoTexto =
+      periodo === 'dia' ? 'de hoy' : periodo === 'mes' ? 'del mes' : 'del año';
+    this.mostrarToast(`Exportadas ${ventasPeriodo.length} ventas ${periodoTexto}.`);
   }
 
   private descontarStockLocal(venta: VentaApi): void {
@@ -298,6 +388,24 @@ export class VentasComponent implements OnInit {
     });
   }
 
+  private async recargarClientesFiado(): Promise<void> {
+    try {
+      this.clientesFiado = await this.fiadoService.listarClientes();
+      this.sincronizarClienteFiado();
+    } catch {
+      // La venta ya quedó registrada; si falla la recarga se actualizará al recargar la vista.
+    }
+  }
+
+  private sincronizarClienteFiado(): void {
+    if (
+      this.clienteFiadoId !== null &&
+      !this.clientesFiadoActivos.some((cliente) => cliente.id === this.clienteFiadoId)
+    ) {
+      this.clienteFiadoId = null;
+    }
+  }
+
   private sincronizarCarrito(): void {
     if (this.carrito.length === 0) {
       return;
@@ -322,14 +430,26 @@ export class VentasComponent implements OnInit {
   }
 
   private esHoy(fechaUtc: string): boolean {
-    const fecha = new Date(fechaUtc);
-    const hoy = new Date();
+    return this.mismaFecha(new Date(fechaUtc), new Date());
+  }
 
+  private mismaFecha(fecha: Date, otraFecha: Date): boolean {
     return (
-      fecha.getFullYear() === hoy.getFullYear() &&
-      fecha.getMonth() === hoy.getMonth() &&
-      fecha.getDate() === hoy.getDate()
+      fecha.getFullYear() === otraFecha.getFullYear() &&
+      fecha.getMonth() === otraFecha.getMonth() &&
+      fecha.getDate() === otraFecha.getDate()
     );
+  }
+
+  private formatearFechaLocal(fechaUtc: string): string {
+    const fecha = new Date(fechaUtc);
+    const dia = String(fecha.getDate()).padStart(2, '0');
+    const mes = String(fecha.getMonth() + 1).padStart(2, '0');
+    const anio = fecha.getFullYear();
+    const horas = String(fecha.getHours()).padStart(2, '0');
+    const minutos = String(fecha.getMinutes()).padStart(2, '0');
+
+    return `${dia}/${mes}/${anio} ${horas}:${minutos}`;
   }
 
   private redondear(valor: number, decimales: number): number {

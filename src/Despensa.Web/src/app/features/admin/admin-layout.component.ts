@@ -21,7 +21,7 @@ export class AdminLayoutComponent implements OnInit {
   private readonly authService = inject(AuthService);
   private readonly router = inject(Router);
 
-  readonly session = this.authService.getSession();
+  readonly session = this.authService.session;
   readonly pageTitle = signal('Panel');
   readonly pageKicker = signal('General');
 

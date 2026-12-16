@@ -37,7 +37,23 @@ public class MovimientoCajaTests
     }
 
     [Fact]
-    public void Crear_SinVentaAsociada_LanzaExcepcionDeNegocio()
+    public void Crear_SinVentaAsociada_PermiteMovimientosDeCobroDeFiado()
+    {
+        var movimiento = MovimientoCaja.Crear(
+            null,
+            TipoMovimientoCaja.Ingreso,
+            MedioPago.Efectivo,
+            100m,
+            "Cobro de fiado");
+
+        Assert.Null(movimiento.VentaId);
+        Assert.Equal(TipoMovimientoCaja.Ingreso, movimiento.Tipo);
+        Assert.Equal(100m, movimiento.Monto);
+        Assert.Equal("Cobro de fiado", movimiento.Concepto);
+    }
+
+    [Fact]
+    public void Crear_ConVentaVacia_LanzaExcepcionDeNegocio()
     {
         AssertBusinessRule(
             () => MovimientoCaja.Crear(Guid.Empty, TipoMovimientoCaja.Ingreso, MedioPago.Efectivo, 100m, "Venta"),

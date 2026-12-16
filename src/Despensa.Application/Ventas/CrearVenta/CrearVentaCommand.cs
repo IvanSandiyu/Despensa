@@ -7,4 +7,5 @@ public sealed record CrearVentaLinea(Guid ProductoId, decimal Cantidad);
 public sealed record CrearVentaCommand(
     string? Cliente,
     MedioPago MedioPago,
-    List<CrearVentaLinea> Lineas);
+    List<CrearVentaLinea> Lineas,
+    Guid? ClienteFiadoId = null);

@@ -13,6 +13,7 @@ public static class SecurityHeadersExtensions
             headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()";
             headers["Content-Security-Policy"] = "default-src 'none'; frame-ancestors 'none'";
             headers.CacheControl = "no-store";
+            headers.Pragma = "no-cache";
 
             await next();
         });

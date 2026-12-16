@@ -10,7 +10,7 @@ public sealed class MovimientoCaja
 
     public Guid Id { get; private set; }
     public DateTime FechaUtc { get; private set; }
-    public Guid VentaId { get; private set; }
+    public Guid? VentaId { get; private set; }
     public TipoMovimientoCaja Tipo { get; private set; }
     public MedioPago MedioPago { get; private set; }
     public decimal Monto { get; private set; }
@@ -21,7 +21,7 @@ public sealed class MovimientoCaja
     }
 
     public static MovimientoCaja Crear(
-        Guid ventaId,
+        Guid? ventaId,
         TipoMovimientoCaja tipo,
         MedioPago medioPago,
         decimal monto,
@@ -32,7 +32,7 @@ public sealed class MovimientoCaja
         {
             throw new BusinessRuleException(
                 "caja_movimiento_invalido",
-                "La venta asociada al movimiento de caja es obligatoria.");
+                "La venta asociada al movimiento de caja no es válida.");
         }
 
         if (!Enum.IsDefined(tipo))

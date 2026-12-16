@@ -1,4 +1,4 @@
-﻿# ---- OS ----
+# ---- OS ----
 .DS_Store
 Thumbs.db
 Desktop.ini
@@ -44,6 +44,9 @@ appsettings.*.local.json
 secrets.json
 .env
 .env.*
+*.env.local
+.env.*.local
+*.log
 
 # ---- Base de datos / archivos locales ----
 *.mdf
@@ -77,3 +80,5 @@ pnpm-debug.log*
 *.orig
 *.rej
 *.bak
+*.tmp
+.opencode/

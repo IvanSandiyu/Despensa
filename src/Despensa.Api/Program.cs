@@ -24,22 +24,38 @@ builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddProblemDetails();
 
 var allowedOrigins = builder.Configuration.GetSection("Cors:Origins").GetChildren()
-    .Select(x => x.Value)
+    .Select(x => x.Value?.Trim().TrimEnd('/'))
     .Where(x => !string.IsNullOrWhiteSpace(x))
+    .Select(x => x!)
     .ToArray();
+
+if (allowedOrigins.Any(origen => origen == "*" || !Uri.TryCreate(origen, UriKind.Absolute, out var uri) ||
+    (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps)))
+{
+    throw new InvalidOperationException(
+        "Cors:Origins debe contener orígenes absolutos http/https explícitos (no se permite '*').");
+}
 
 if (allowedOrigins.Length == 0)
 {
-    allowedOrigins = ["http://localhost:4200"];
+    if (builder.Environment.IsDevelopment())
+    {
+        allowedOrigins = ["http://localhost:4200"];
+    }
+    else
+    {
+        throw new InvalidOperationException(
+            "Configurá Cors:Origins con los orígenes permitidos del frontend.");
+    }
 }
 
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("Frontend", policy =>
     {
-        policy.WithOrigins(allowedOrigins!)
-            .AllowAnyHeader()
-            .AllowAnyMethod()
+        policy.WithOrigins(allowedOrigins)
+            .WithMethods("GET", "POST", "PUT", "PATCH", "OPTIONS")
+            .WithHeaders("Content-Type")
             .AllowCredentials();
     });
 });
@@ -85,6 +101,9 @@ app.UseAuthorization();
 app.MapAuthEndpoints();
 app.MapProductosEndpoints();
 app.MapVentasEndpoints();
+app.MapFiadoEndpoints();
+app.MapProveedoresEndpoints();
+app.MapComprasEndpoints();
 
 app.MapGet("/api/health", () => Results.Ok(new { status = "ok" }))
     .WithName("Health")

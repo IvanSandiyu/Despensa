@@ -1,4 +1,4 @@
-﻿import { Injectable } from '@angular/core';
+﻿import { Injectable, signal } from '@angular/core';
 import { API_URL } from './api';
 
 export interface UsuarioSesion {
@@ -10,8 +10,9 @@ export interface UsuarioSesion {
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {
-  private readonly storageKey = 'despensa_usuario';
   private readonly apiUrl = API_URL;
+  private readonly sessionSignal = signal<UsuarioSesion | null>(null);
+  readonly session = this.sessionSignal.asReadonly();
 
   async login(usuario: string, password: string): Promise<UsuarioSesion> {
     const response = await fetch(`${this.apiUrl}/auth/login`, {
@@ -27,7 +28,7 @@ export class AuthService {
     }
 
     const session = (await response.json()) as UsuarioSesion;
-    localStorage.setItem(this.storageKey, JSON.stringify(session));
+    this.sessionSignal.set(session);
     return session;
   }
 
@@ -38,32 +39,27 @@ export class AuthService {
         credentials: 'include'
       });
     } finally {
-      localStorage.removeItem(this.storageKey);
+      this.sessionSignal.set(null);
     }
   }
 
   async validarSesion(): Promise<boolean> {
     const response = await fetch(`${this.apiUrl}/auth/me`, { credentials: 'include' });
     if (!response.ok) {
-      localStorage.removeItem(this.storageKey);
+      this.sessionSignal.set(null);
       return false;
     }
+
+    const session = (await response.json()) as UsuarioSesion;
+    this.sessionSignal.set(session);
     return true;
   }
 
   getSession(): UsuarioSesion | null {
-    const raw = localStorage.getItem(this.storageKey);
-    if (!raw) {
-      return null;
-    }
-    try {
-      return JSON.parse(raw) as UsuarioSesion;
-    } catch {
-      return null;
-    }
+    return this.sessionSignal();
   }
 
   isAuthenticated(): boolean {
-    return !!this.getSession();
+    return !!this.sessionSignal();
   }
 }

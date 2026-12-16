@@ -3,6 +3,7 @@ using Despensa.Application.Productos.CambiarEstadoProducto;
 using Despensa.Application.Productos.CrearProducto;
 using Despensa.Application.Productos.ObtenerProductoPorId;
 using Despensa.Application.Productos.ObtenerProductos;
+using Despensa.Domain.Usuarios;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Despensa.Api.Endpoints;
@@ -47,6 +48,7 @@ public static class ProductosEndpoints
                 var producto = await handler.HandleAsync(command, cancellationToken);
                 return Results.Created($"/api/productos/{producto.Id}", producto);
             })
+            .RequireAuthorization(policy => policy.RequireRole(nameof(RolUsuario.Admin)))
             .WithName("CrearProducto");
 
         group.MapPut("/{id:guid}", async (
@@ -58,6 +60,7 @@ public static class ProductosEndpoints
                 var producto = await handler.HandleAsync(command with { Id = id }, cancellationToken);
                 return Results.Ok(producto);
             })
+            .RequireAuthorization(policy => policy.RequireRole(nameof(RolUsuario.Admin)))
             .WithName("ActualizarProducto");
 
         group.MapPatch("/{id:guid}/estado", async (
@@ -69,6 +72,7 @@ public static class ProductosEndpoints
                 var producto = await handler.HandleAsync(command with { Id = id }, cancellationToken);
                 return Results.Ok(producto);
             })
+            .RequireAuthorization(policy => policy.RequireRole(nameof(RolUsuario.Admin)))
             .WithName("CambiarEstadoProducto");
 
         return app;

@@ -1,6 +1,7 @@
 import { CurrencyPipe, DecimalPipe } from '@angular/common';
 import { Component, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { descargarCsv, sufijoFechaLocal } from '../../core/csv';
 import {
   CATEGORIAS_PRODUCTO,
   CrearProductoPayload,
@@ -104,6 +105,42 @@ export class ProductosComponent implements OnInit {
     } finally {
       this.cargando = false;
     }
+  }
+
+  exportarCsv(): void {
+    const productos = this.filtrados;
+    if (productos.length === 0) {
+      this.mostrarToast('No hay productos para exportar con los filtros actuales.');
+      return;
+    }
+
+    descargarCsv(
+      `productos-${sufijoFechaLocal()}.csv`,
+      [
+        'Nombre',
+        'Código de barras',
+        'Categoría',
+        'Tipo de venta',
+        'Precio',
+        'Stock',
+        'Stock mínimo',
+        'Stock bajo',
+        'Estado'
+      ],
+      productos.map((producto) => [
+        producto.nombre,
+        producto.codigoBarras ?? '',
+        producto.categoria,
+        producto.tipoVenta,
+        producto.precio.toFixed(2),
+        producto.stock,
+        producto.stockMinimo,
+        producto.stock <= producto.stockMinimo ? 'Sí' : 'No',
+        producto.activo ? 'Activo' : 'Inactivo'
+      ])
+    );
+
+    this.mostrarToast(`Exportados ${productos.length} productos a CSV.`);
   }
 
   abrirNuevo(): void {

@@ -59,6 +59,10 @@ public static class DependencyInjection
         services.AddScoped<IVentaRepository, VentaRepository>();
         services.AddScoped<IMovimientoStockRepository, MovimientoStockRepository>();
         services.AddScoped<IMovimientoCajaRepository, MovimientoCajaRepository>();
+        services.AddScoped<IClienteFiadoRepository, ClienteFiadoRepository>();
+        services.AddScoped<IMovimientoFiadoRepository, MovimientoFiadoRepository>();
+        services.AddScoped<IProveedorRepository, ProveedorRepository>();
+        services.AddScoped<ICompraRepository, CompraRepository>();
         services.AddScoped<IUnitOfWork>(sp => sp.GetRequiredService<DespensaDbContext>());
         services.AddScoped<IPasswordHasher, BcryptPasswordHasher>();
         services.AddScoped<IJwtTokenGenerator, JwtTokenGenerator>();
@@ -113,24 +117,74 @@ public static class DependencyInjection
         {
             await context.Database.MigrateAsync();
 
-            var admin = await context.Usuarios.FirstOrDefaultAsync(x => x.Email == "admin");
-            if (admin is null)
+            var seedAdminUsuario = configuration["Seed:AdminUsuario"]?.Trim().ToLowerInvariant();
+            var seedAdminPassword = configuration["Seed:AdminPassword"];
+            var seedAdminNombre = configuration["Seed:AdminNombre"]?.Trim();
+
+            var hayUsuarioAdminConfigurado = !string.IsNullOrWhiteSpace(seedAdminUsuario)
+                || !string.IsNullOrWhiteSpace(seedAdminPassword);
+
+            if (hayUsuarioAdminConfigurado)
             {
-                var adminAnterior = await context.Usuarios.FirstOrDefaultAsync(x => x.Email == "admin@despensa.local");
-                if (adminAnterior is not null)
+                if (string.IsNullOrWhiteSpace(seedAdminUsuario) || string.IsNullOrWhiteSpace(seedAdminPassword))
                 {
-                    context.Usuarios.Remove(adminAnterior);
+                    throw new InvalidOperationException(
+                        "Seed:AdminUsuario y Seed:AdminPassword deben configurarse juntos.");
                 }
 
-                admin = new Usuario(
-                    Guid.NewGuid(),
-                    "Administrador",
-                    "admin",
-                    hasher.Hash("Admin1234!"),
-                    RolUsuario.Admin);
+                if (seedAdminPassword.Length < 12 ||
+                    string.Equals(seedAdminPassword, "Admin1234!", StringComparison.Ordinal))
+                {
+                    throw new InvalidOperationException(
+                        "Seed:AdminPassword debe tener al menos 12 caracteres y no puede ser la contraseña por defecto.");
+                }
 
-                context.Usuarios.Add(admin);
-                await context.SaveChangesAsync();
+                var admin = await context.Usuarios.FirstOrDefaultAsync(x => x.Email == seedAdminUsuario);
+                if (admin is null)
+                {
+                    admin = new Usuario(
+                        Guid.NewGuid(),
+                        string.IsNullOrWhiteSpace(seedAdminNombre) ? "Administrador" : seedAdminNombre,
+                        seedAdminUsuario,
+                        hasher.Hash(seedAdminPassword),
+                        RolUsuario.Admin);
+
+                    context.Usuarios.Add(admin);
+                    await context.SaveChangesAsync();
+                    logger.LogInformation("Usuario administrador inicial creado: {Usuario}.", seedAdminUsuario);
+                }
+                else if (hasher.Verify("Admin1234!", admin.PasswordHash))
+                {
+                    // Migración de bases locales que quedaron con la contraseña por defecto del seed anterior.
+                    admin.ActualizarPasswordHash(hasher.Hash(seedAdminPassword));
+                    await context.SaveChangesAsync();
+                    logger.LogWarning(
+                        "El administrador {Usuario} tenía la contraseña por defecto; se actualizó con Seed:AdminPassword.",
+                        seedAdminUsuario);
+                }
+            }
+            else
+            {
+                var hayAdminActivo = await context.Usuarios.AnyAsync(x => x.Rol == RolUsuario.Admin && x.Activo);
+                if (!hayAdminActivo)
+                {
+                    logger.LogWarning(
+                        "No hay usuarios administradores activos. Configurá Seed:AdminUsuario y Seed:AdminPassword para crear uno.");
+                }
+            }
+
+            var administradoresActivos = await context.Usuarios
+                .Where(x => x.Rol == RolUsuario.Admin && x.Activo)
+                .ToListAsync();
+
+            foreach (var admin in administradoresActivos)
+            {
+                if (hasher.Verify("Admin1234!", admin.PasswordHash))
+                {
+                    logger.LogWarning(
+                        "El administrador {Usuario} sigue usando la contraseña por defecto. Configurá Seed:AdminUsuario con ese usuario y una Seed:AdminPassword nueva para rotarla.",
+                        admin.Email);
+                }
             }
 
             var seedDemoProducts = bool.TryParse(configuration["Seed:DemoProducts"], out var seed) && seed;

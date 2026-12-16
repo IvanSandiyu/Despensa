@@ -14,6 +14,7 @@ public sealed class MovimientoStock
     public decimal Cantidad { get; private set; }
     public string Motivo { get; private set; } = string.Empty;
     public Guid? VentaId { get; private set; }
+    public Guid? CompraId { get; private set; }
 
     private MovimientoStock()
     {
@@ -25,13 +26,28 @@ public sealed class MovimientoStock
         decimal cantidad,
         string motivo,
         Guid? ventaId = null,
-        DateTime? fechaUtc = null)
+        DateTime? fechaUtc = null,
+        Guid? compraId = null)
     {
         if (productoId == Guid.Empty)
         {
             throw new BusinessRuleException(
                 "stock_movimiento_invalido",
                 "El producto del movimiento de stock es obligatorio.");
+        }
+
+        if (compraId == Guid.Empty)
+        {
+            throw new BusinessRuleException(
+                "stock_movimiento_invalido",
+                "La compra asociada al movimiento de stock no es válida.");
+        }
+
+        if (ventaId.HasValue && compraId.HasValue)
+        {
+            throw new BusinessRuleException(
+                "stock_movimiento_invalido",
+                "Un movimiento de stock no puede estar asociado a una venta y a una compra a la vez.");
         }
 
         if (!Enum.IsDefined(tipo))
@@ -85,7 +101,8 @@ public sealed class MovimientoStock
             Tipo = tipo,
             Cantidad = cantidad,
             Motivo = motivoNormalizado,
-            VentaId = ventaId
+            VentaId = ventaId,
+            CompraId = compraId
         };
     }
 }

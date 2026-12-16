@@ -22,6 +22,7 @@ export interface VentaApi {
   numeroComprobante: string;
   fechaUtc: string;
   cliente: string;
+  clienteFiadoId: string | null;
   medioPago: MedioPago;
   estado: EstadoVenta;
   total: number;
@@ -37,6 +38,7 @@ export interface CrearVentaLineaPayload {
 
 export interface CrearVentaPayload {
   cliente: string | null;
+  clienteFiadoId: string | null;
   medioPago: MedioPago;
   lineas: CrearVentaLineaPayload[];
 }

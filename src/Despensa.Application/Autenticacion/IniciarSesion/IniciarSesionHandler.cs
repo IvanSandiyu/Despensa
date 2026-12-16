@@ -6,6 +6,10 @@ namespace Despensa.Application.Autenticacion.IniciarSesion;
 
 public sealed class IniciarSesionHandler
 {
+    // Hash ficticio (BCrypt) para verificar siempre una contraseña aunque el usuario no exista
+    // y evitar diferencias de tiempo que permitan enumerar usuarios.
+    private const string DummyPasswordHash = "$2a$11$WqHun1QJ2OHSwmetRJgUSucUxzJL8zkvFYCx5vb0891N.v7JeSUMK";
+
     private readonly IUsuarioRepository _usuarioRepository;
     private readonly IPasswordHasher _passwordHasher;
     private readonly IJwtTokenGenerator _jwtTokenGenerator;
@@ -35,7 +39,10 @@ public sealed class IniciarSesionHandler
         var usuarioNormalizado = command.Usuario.Trim().ToLowerInvariant();
         var usuario = await _usuarioRepository.ObtenerPorEmailAsync(usuarioNormalizado, cancellationToken);
 
-        if (usuario is null || !usuario.Activo || !_passwordHasher.Verify(command.Password, usuario.PasswordHash))
+        var passwordHash = usuario?.PasswordHash ?? DummyPasswordHash;
+        var passwordValida = _passwordHasher.Verify(command.Password, passwordHash);
+
+        if (usuario is null || !usuario.Activo || !passwordValida)
         {
             throw new UnauthorizedDomainException();
         }

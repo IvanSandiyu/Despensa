@@ -1,4 +1,5 @@
 using Despensa.Domain.Common;
+using Despensa.Domain.Fiado;
 using Despensa.Domain.Productos;
 
 namespace Despensa.Domain.Ventas;
@@ -12,6 +13,7 @@ public sealed class Venta
     public int Numero { get; private set; }
     public DateTime FechaUtc { get; private set; }
     public string Cliente { get; private set; } = string.Empty;
+    public Guid? ClienteFiadoId { get; private set; }
     public MedioPago MedioPago { get; private set; }
     public EstadoVenta Estado { get; private set; }
     public decimal Total { get; private set; }
@@ -27,7 +29,8 @@ public sealed class Venta
         string? cliente,
         MedioPago medioPago,
         IReadOnlyList<(Producto Producto, decimal Cantidad)> items,
-        DateTime? fechaUtc = null)
+        DateTime? fechaUtc = null,
+        Guid? clienteFiadoId = null)
     {
         if (!Enum.IsDefined(medioPago))
         {
@@ -43,7 +46,21 @@ public sealed class Venta
                 "La venta debe incluir al menos un producto.");
         }
 
-        var clienteNormalizado = NormalizarCliente(cliente, medioPago);
+        if (clienteFiadoId == Guid.Empty)
+        {
+            throw new BusinessRuleException(
+                "venta_cliente_fiado_requerido",
+                "Para una venta fiada tenés que seleccionar un cliente registrado.");
+        }
+
+        if (medioPago != MedioPago.Fiado && clienteFiadoId.HasValue)
+        {
+            throw new BusinessRuleException(
+                "venta_cliente_fiado_invalido",
+                "Solo las ventas fiadas pueden asociarse a una cuenta corriente.");
+        }
+
+        var clienteNormalizado = NormalizarCliente(cliente, medioPago, clienteFiadoId);
         var ahora = fechaUtc ?? DateTime.UtcNow;
 
         var productosVendidos = new HashSet<Guid>();
@@ -81,6 +98,7 @@ public sealed class Venta
             Id = Guid.NewGuid(),
             FechaUtc = ahora,
             Cliente = clienteNormalizado,
+            ClienteFiadoId = clienteFiadoId,
             MedioPago = medioPago,
             Estado = EstadoVenta.Cobrada,
             Total = lineas.Sum(linea => linea.Subtotal),
@@ -113,7 +131,7 @@ public sealed class Venta
         FechaAnulacionUtc = fechaUtc ?? DateTime.UtcNow;
     }
 
-    private static string NormalizarCliente(string? cliente, MedioPago medioPago)
+    private static string NormalizarCliente(string? cliente, MedioPago medioPago, Guid? clienteFiadoId)
     {
         var clienteNormalizado = (cliente ?? string.Empty).Trim();
 
@@ -134,7 +152,14 @@ public sealed class Venta
         {
             throw new BusinessRuleException(
                 "venta_cliente_fiado_requerido",
-                "Para una venta fiada tenés que indicar el nombre del cliente.");
+                "Para una venta fiada tenés que indicar un cliente registrado.");
+        }
+
+        if (medioPago == MedioPago.Fiado && !clienteFiadoId.HasValue)
+        {
+            throw new BusinessRuleException(
+                "venta_cliente_fiado_requerido",
+                "Para una venta fiada tenés que seleccionar un cliente registrado.");
         }
 
         return clienteNormalizado;

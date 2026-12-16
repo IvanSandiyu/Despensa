@@ -33,7 +33,54 @@ public class MovimientoStockTests
         Assert.Equal(2.5m, movimiento.Cantidad);
         Assert.Equal("Venta", movimiento.Motivo);
         Assert.Equal(ventaId, movimiento.VentaId);
+        Assert.Null(movimiento.CompraId);
         Assert.Equal(fecha, movimiento.FechaUtc);
+    }
+
+    [Fact]
+    public void Crear_ConCompraAsociada_InicializaCompraIdSinVenta()
+    {
+        var productoId = Guid.NewGuid();
+        var compraId = Guid.NewGuid();
+
+        var movimiento = MovimientoStock.Crear(
+            productoId,
+            TipoMovimientoStock.Entrada,
+            5m,
+            "Recepción de compra",
+            compraId: compraId);
+
+        Assert.Equal(productoId, movimiento.ProductoId);
+        Assert.Equal(TipoMovimientoStock.Entrada, movimiento.Tipo);
+        Assert.Null(movimiento.VentaId);
+        Assert.Equal(compraId, movimiento.CompraId);
+    }
+
+    [Fact]
+    public void Crear_ConVentaYCompraALaVez_LanzaExcepcionDeNegocio()
+    {
+        AssertBusinessRule(
+            () => MovimientoStock.Crear(
+                Guid.NewGuid(),
+                TipoMovimientoStock.Entrada,
+                1m,
+                "Compra",
+                ventaId: Guid.NewGuid(),
+                compraId: Guid.NewGuid()),
+            "stock_movimiento_invalido");
+    }
+
+    [Fact]
+    public void Crear_ConCompraVacia_LanzaExcepcionDeNegocio()
+    {
+        AssertBusinessRule(
+            () => MovimientoStock.Crear(
+                Guid.NewGuid(),
+                TipoMovimientoStock.Entrada,
+                1m,
+                "Compra",
+                compraId: Guid.Empty),
+            "stock_movimiento_invalido");
     }
 
     [Fact]

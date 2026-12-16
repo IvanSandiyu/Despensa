@@ -17,6 +17,7 @@ public static class AuthEndpoints
                 [FromBody] IniciarSesionCommand command,
                 IniciarSesionHandler handler,
                 HttpContext httpContext,
+                IWebHostEnvironment environment,
                 IOptions<JwtOptions> jwtOptions,
                 CancellationToken cancellationToken) =>
             {
@@ -25,8 +26,9 @@ public static class AuthEndpoints
                 httpContext.Response.Cookies.Append(AuthCookieDefaults.CookieName, result.Token, new CookieOptions
                 {
                     HttpOnly = true,
-                    Secure = httpContext.Request.IsHttps,
+                    Secure = !environment.IsDevelopment() || httpContext.Request.IsHttps,
                     SameSite = SameSiteMode.Lax,
+                    IsEssential = true,
                     Path = "/",
                     MaxAge = TimeSpan.FromMinutes(jwtOptions.Value.ExpirationMinutes)
                 });
@@ -43,13 +45,15 @@ public static class AuthEndpoints
             .RequireRateLimiting("auth")
             .AllowAnonymous();
 
-        group.MapPost("/logout", (HttpContext httpContext) =>
+        group.MapPost("/logout", (HttpContext httpContext, IWebHostEnvironment environment) =>
             {
                 httpContext.Response.Cookies.Delete(AuthCookieDefaults.CookieName, new CookieOptions
                 {
                     Path = "/",
-                    Secure = httpContext.Request.IsHttps,
-                    SameSite = SameSiteMode.Lax
+                    HttpOnly = true,
+                    Secure = !environment.IsDevelopment() || httpContext.Request.IsHttps,
+                    SameSite = SameSiteMode.Lax,
+                    IsEssential = true
                 });
 
                 return Results.NoContent();

@@ -1,3 +1,4 @@
+using Despensa.Domain.Compras;
 using Despensa.Domain.Productos;
 using Despensa.Domain.Stock;
 using Despensa.Domain.Ventas;
@@ -19,6 +20,7 @@ public sealed class MovimientoStockConfiguration : IEntityTypeConfiguration<Movi
         builder.Property(x => x.Cantidad).HasColumnType("decimal(18,3)").IsRequired();
         builder.Property(x => x.Motivo).HasMaxLength(MovimientoStock.MotivoMaxLength).IsRequired();
         builder.Property(x => x.VentaId);
+        builder.Property(x => x.CompraId);
 
         builder.HasOne<Producto>()
             .WithMany()
@@ -30,8 +32,14 @@ public sealed class MovimientoStockConfiguration : IEntityTypeConfiguration<Movi
             .HasForeignKey(x => x.VentaId)
             .OnDelete(DeleteBehavior.Restrict);
 
+        builder.HasOne<Compra>()
+            .WithMany()
+            .HasForeignKey(x => x.CompraId)
+            .OnDelete(DeleteBehavior.Restrict);
+
         builder.HasIndex(x => x.FechaUtc);
         builder.HasIndex(x => x.ProductoId);
         builder.HasIndex(x => x.VentaId);
+        builder.HasIndex(x => x.CompraId);
     }
 }

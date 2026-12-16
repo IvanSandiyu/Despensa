@@ -22,4 +22,9 @@ public sealed class Usuario
         Activo = true;
         FechaCreacionUtc = DateTime.UtcNow;
     }
+
+    public void ActualizarPasswordHash(string passwordHash)
+    {
+        PasswordHash = passwordHash;
+    }
 }

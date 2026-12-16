@@ -3,26 +3,31 @@
     <div>
       <h2>Cuentas corrientes</h2>
       <p>
-        Deudas de clientes, vencimientos y pagos. Las ventas fiadas se registran desde la
-        caja y acá se administra el saldo.
+        Deudas de clientes y pagos. Las ventas fiadas se registran desde la caja a nombre de un
+        cliente activo.
       </p>
     </div>
 
     <div class="page-actions">
       <a class="btn btn-ghost" routerLink="/admin/ventas">Vender fiado en caja</a>
+      <button class="btn btn-primary" type="button" (click)="abrirNuevoCliente()">
+        + Nuevo cliente
+      </button>
     </div>
   </div>
+
+  @if (errorOperacion) {
+    <div class="load-error load-error-top" role="alert">
+      <span>{{ errorOperacion }}</span>
+      <button class="btn btn-ghost btn-sm" type="button" (click)="errorOperacion = ''">Cerrar</button>
+    </div>
+  }
 
   <div class="stat-grid">
     <div class="stat-card">
       <span class="stat-label">Total fiado</span>
       <span class="stat-value">{{ totalFiado | currency: 'ARS' : 'symbol-narrow' }}</span>
       <span class="stat-note">{{ clientesConDeuda }} clientes con deuda</span>
-    </div>
-    <div class="stat-card">
-      <span class="stat-label">Vencido</span>
-      <span class="stat-value">{{ totalVencido | currency: 'ARS' : 'symbol-narrow' }}</span>
-      <span class="stat-note" [class.warn]="totalVencido > 0">Deudas fuera de plazo</span>
     </div>
     <div class="stat-card">
       <span class="stat-label">Cobrado</span>
@@ -36,7 +41,7 @@
       <div class="card-head">
         <div>
           <h3 class="card-title">Clientes</h3>
-          <p class="card-subtitle">Saldo actual y vencimiento de cada cuenta.</p>
+          <p class="card-subtitle">Saldo actual de cada cuenta.</p>
         </div>
       </div>
 
@@ -56,9 +61,15 @@
         <select class="select" [(ngModel)]="filtro" name="filtro" aria-label="Filtro de clientes">
           <option value="Todos">Todos</option>
           <option value="Con deuda">Con deuda</option>
-          <option value="Vencidos">Vencidos</option>
         </select>
       </div>
+
+      @if (errorCarga) {
+        <div class="load-error" role="alert">
+          <span>{{ errorCarga }}</span>
+          <button class="btn btn-ghost btn-sm" type="button" (click)="cargar()">Reintentar</button>
+        </div>
+      }
 
       <div class="table-wrap table-gap">
         <table class="data-table">
@@ -66,55 +77,87 @@
             <tr>
               <th>Cliente</th>
               <th class="num">Deuda</th>
-              <th>Vencimiento</th>
               <th>Estado</th>
               <th></th>
             </tr>
           </thead>
           <tbody>
-            @for (cliente of filtrados; track cliente.id) {
+            @if (cargando && clientes.length === 0) {
               <tr>
-                <td>
-                  <span class="strong">{{ cliente.nombre }}</span>
-                  <span class="sub">{{ cliente.telefono }}</span>
-                </td>
-                <td class="num strong">
-                  {{ cliente.deuda | currency: 'ARS' : 'symbol-narrow' }}
-                </td>
-                <td>
-                  @if (cliente.fechaVencimiento) {
-                    {{ cliente.fechaVencimiento | date: 'dd/MM/yyyy' }}
-                  } @else {
-                    <span class="muted">—</span>
-                  }
-                </td>
-                <td>
-                  <span
-                    class="badge"
-                    [class.badge-danger]="estado(cliente) === 'Vencido'"
-                    [class.badge-ok]="estado(cliente) === 'Al día'"
-                    [class.badge-muted]="estado(cliente) === 'Sin deuda'">
-                    {{ estado(cliente) }}
-                  </span>
-                </td>
-                <td>
-                  <div class="actions">
-                    <button
-                      class="btn btn-ghost btn-sm"
-                      type="button"
-                      [disabled]="cliente.deuda <= 0"
-                      (click)="abrirPago(cliente)">
-                      Registrar pago
-                    </button>
-                  </div>
+                <td colspan="4">
+                  <div class="empty-state">Cargando clientes...</div>
                 </td>
               </tr>
-            } @empty {
-              <tr>
-                <td colspan="5">
-                  <div class="empty-state">No hay clientes que coincidan con el filtro.</div>
-                </td>
-              </tr>
+            } @else {
+              @for (cliente of filtrados; track cliente.id) {
+                <tr>
+                  <td>
+                    <span class="strong">{{ cliente.nombre }}</span>
+                    <span class="sub">
+                      {{ cliente.telefono || 'Sin teléfono' }}
+                      @if (!cliente.activo) {
+                        · Inactivo
+                      }
+                    </span>
+                  </td>
+                  <td class="num strong">
+                    {{ cliente.deuda | currency: 'ARS' : 'symbol-narrow' }}
+                  </td>
+                  <td>
+                    <span
+                      class="badge"
+                      [class.badge-ok]="estado(cliente) === 'Con deuda'"
+                      [class.badge-muted]="estado(cliente) === 'Sin deuda'">
+                      {{ estado(cliente) }}
+                    </span>
+                  </td>
+                  <td>
+                    <div class="actions">
+                      <button
+                        class="btn btn-ghost btn-sm"
+                        type="button"
+                        [disabled]="cliente.deuda <= 0 || procesandoId !== null"
+                        (click)="abrirPago(cliente)">
+                        Registrar pago
+                      </button>
+                      <button
+                        class="btn btn-ghost btn-sm"
+                        type="button"
+                        [disabled]="cliente.deuda <= 0 || procesandoId !== null"
+                        (click)="cancelarDeuda(cliente)"
+                        title="Deja la deuda en 0 y registra una condonación en el historial">
+                        Cancelar deuda
+                      </button>
+                      <button
+                        class="btn btn-ghost btn-sm"
+                        type="button"
+                        [disabled]="procesandoId !== null"
+                        (click)="abrirEditarCliente(cliente)">
+                        Editar
+                      </button>
+                      <button
+                        class="btn btn-ghost btn-sm"
+                        type="button"
+                        [disabled]="procesandoId !== null"
+                        (click)="cambiarEstadoCliente(cliente)">
+                        {{ cliente.activo ? 'Desactivar' : 'Activar' }}
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="4">
+                    <div class="empty-state">
+                      @if (clientes.length === 0) {
+                        Todavía no hay clientes registrados. Agregá el primero para vender fiado.
+                      } @else {
+                        No hay clientes que coincidan con el filtro.
+                      }
+                    </div>
+                  </td>
+                </tr>
+              }
             }
           </tbody>
         </table>
@@ -125,7 +168,7 @@
       <div class="card-head">
         <div>
           <h3 class="card-title">Últimos movimientos</h3>
-          <p class="card-subtitle">Ventas fiadas y pagos.</p>
+          <p class="card-subtitle">Ventas fiadas, pagos, anulaciones y condonaciones.</p>
         </div>
       </div>
 
@@ -140,25 +183,42 @@
             </tr>
           </thead>
           <tbody>
-            @for (movimiento of movimientos; track movimiento.id) {
+            @if (cargando && movimientos.length === 0) {
               <tr>
-                <td>
-                  {{ movimiento.fecha | date: 'dd/MM' }}
-                  <span class="sub">{{ movimiento.fecha | date: 'HH:mm' }}</span>
-                </td>
-                <td class="strong">{{ movimiento.cliente }}</td>
-                <td>
-                  <span
-                    class="badge"
-                    [class.badge-ok]="movimiento.tipo === 'Pago'"
-                    [class.badge-warn]="movimiento.tipo === 'Venta fiada'">
-                    {{ movimiento.tipo }}
-                  </span>
-                </td>
-                <td class="num strong">
-                  {{ movimiento.monto | currency: 'ARS' : 'symbol-narrow' }}
+                <td colspan="4">
+                  <div class="empty-state">Cargando movimientos...</div>
                 </td>
               </tr>
+            } @else {
+              @for (movimiento of movimientos; track movimiento.id) {
+                <tr>
+                  <td>
+                    {{ movimiento.fechaUtc | date: 'dd/MM' }}
+                    <span class="sub">{{ movimiento.fechaUtc | date: 'HH:mm' }}</span>
+                  </td>
+                  <td class="strong">{{ movimiento.clienteNombre }}</td>
+                  <td>
+                    <span
+                      class="badge"
+                      [class.badge-ok]="movimiento.tipo === 'Pago'"
+                      [class.badge-warn]="movimiento.tipo === 'VentaFiada'"
+                      [class.badge-muted]="movimiento.tipo === 'AnulacionVenta' || movimiento.tipo === 'Condonacion'">
+                      {{ etiquetaMovimiento(movimiento.tipo) }}
+                    </span>
+                  </td>
+                  <td class="num strong">
+                    {{ movimiento.monto | currency: 'ARS' : 'symbol-narrow' }}
+                  </td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="4">
+                    <div class="empty-state">
+                      Sin movimientos todavía. Se registran al vender fiado, pagar, condonar o anular.
+                    </div>
+                  </td>
+                </tr>
+              }
             }
           </tbody>
         </table>
@@ -167,56 +227,155 @@
   </div>
 </div>
 
-@if (modalAbierto) {
-  @if (clienteSeleccionado; as cliente) {
-  <div class="modal-backdrop" (click)="cerrarModal()">
+@if (modalCliente) {
+  <div class="modal-backdrop" (click)="cerrarModalCliente()">
     <div class="modal" (click)="$event.stopPropagation()">
-      <form (ngSubmit)="registrarPago()">
+      <form (ngSubmit)="guardarCliente()">
         <div class="modal-head">
           <div>
-            <h3>Registrar pago</h3>
-            <p>{{ cliente.nombre }} · deuda actual
-              {{ cliente.deuda | currency: 'ARS' : 'symbol-narrow' }}</p>
+            <h3>{{ editandoId === null ? 'Nuevo cliente' : 'Editar cliente' }}</h3>
+            <p>Datos del cliente para la cuenta corriente.</p>
           </div>
-          <button class="modal-close" type="button" aria-label="Cerrar" (click)="cerrarModal()">
+          <button
+            class="modal-close"
+            type="button"
+            aria-label="Cerrar"
+            [disabled]="guardandoCliente"
+            (click)="cerrarModalCliente()">
             ×
           </button>
         </div>
 
         <div class="modal-body">
-          <label class="form-field">
-            <span>Monto del pago</span>
-            <input
-              type="number"
-              name="monto"
-              min="0"
-              step="0.01"
-              [(ngModel)]="monto"
-              placeholder="0,00" />
-          </label>
+          <div class="form-grid">
+            <label class="form-field full">
+              <span>Nombre</span>
+              <input
+                type="text"
+                name="nombre"
+                maxlength="120"
+                [(ngModel)]="formularioCliente.nombre"
+                placeholder="Ej.: María González"
+                required />
+            </label>
 
-          <div class="pago-acciones">
-            <button class="btn btn-ghost btn-sm" type="button" (click)="pagarTotal()">
-              Pagar total ({{ cliente.deuda | currency: 'ARS' : 'symbol-narrow' }})
-            </button>
+            <label class="form-field full">
+              <span>Teléfono</span>
+              <input
+                type="tel"
+                name="telefono"
+                maxlength="40"
+                [(ngModel)]="formularioCliente.telefono"
+                placeholder="Opcional" />
+            </label>
           </div>
 
-          @if (!montoValido) {
-            <p class="form-error">
-              Ingresá un monto mayor a cero y menor o igual a la deuda.
-            </p>
+          @if (errorFormularioCliente) {
+            <p class="form-error" role="alert">{{ errorFormularioCliente }}</p>
+          } @else if (!clienteFormularioValido) {
+            <p class="form-error">El nombre del cliente es obligatorio.</p>
           }
         </div>
 
         <div class="modal-foot">
-          <button class="btn btn-ghost" type="button" (click)="cerrarModal()">Cancelar</button>
-          <button class="btn btn-primary" type="submit" [disabled]="!montoValido">
-            Confirmar pago
+          <button
+            class="btn btn-ghost"
+            type="button"
+            [disabled]="guardandoCliente"
+            (click)="cerrarModalCliente()">
+            Cancelar
+          </button>
+          <button
+            class="btn btn-primary"
+            type="submit"
+            [disabled]="!clienteFormularioValido || guardandoCliente">
+            @if (guardandoCliente) {
+              Guardando...
+            } @else {
+              {{ editandoId === null ? 'Agregar cliente' : 'Guardar cambios' }}
+            }
           </button>
         </div>
       </form>
     </div>
   </div>
+}
+
+@if (modalPago) {
+  @if (clienteSeleccionado; as cliente) {
+    <div class="modal-backdrop" (click)="cerrarModalPago()">
+      <div class="modal" (click)="$event.stopPropagation()">
+        <form (ngSubmit)="registrarPago()">
+          <div class="modal-head">
+            <div>
+              <h3>Registrar pago</h3>
+              <p>
+                {{ cliente.nombre }} · deuda actual
+                {{ cliente.deuda | currency: 'ARS' : 'symbol-narrow' }}
+              </p>
+            </div>
+            <button
+              class="modal-close"
+              type="button"
+              aria-label="Cerrar"
+              [disabled]="registrandoPago"
+              (click)="cerrarModalPago()">
+              ×
+            </button>
+          </div>
+
+          <div class="modal-body">
+            <label class="form-field">
+              <span>Monto del pago</span>
+              <input
+                type="number"
+                name="monto"
+                min="0"
+                step="0.01"
+                [(ngModel)]="monto"
+                placeholder="0,00" />
+            </label>
+
+            <label class="form-field">
+              <span>Medio de pago</span>
+              <select name="medioPago" [(ngModel)]="medioPago">
+                @for (medio of mediosPago; track medio) {
+                  <option [value]="medio">{{ medio }}</option>
+                }
+              </select>
+            </label>
+
+            <div class="pago-acciones">
+              <button class="btn btn-ghost btn-sm" type="button" (click)="pagarTotal()">
+                Pagar total ({{ cliente.deuda | currency: 'ARS' : 'symbol-narrow' }})
+              </button>
+            </div>
+
+            @if (errorPago) {
+              <p class="form-error" role="alert">{{ errorPago }}</p>
+            } @else if (!montoValido) {
+              <p class="form-error">Ingresá un monto mayor a cero y menor o igual a la deuda.</p>
+            }
+          </div>
+
+          <div class="modal-foot">
+            <button
+              class="btn btn-ghost"
+              type="button"
+              [disabled]="registrandoPago"
+              (click)="cerrarModalPago()">
+              Cancelar
+            </button>
+            <button
+              class="btn btn-primary"
+              type="submit"
+              [disabled]="!montoValido || registrandoPago">
+              {{ registrandoPago ? 'Registrando...' : 'Confirmar pago' }}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
   }
 }
 

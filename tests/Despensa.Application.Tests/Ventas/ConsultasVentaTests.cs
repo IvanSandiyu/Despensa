@@ -2,6 +2,7 @@ using Despensa.Application.Common.Interfaces;
 using Despensa.Application.Ventas.ObtenerVentaPorId;
 using Despensa.Application.Ventas.ObtenerVentas;
 using Despensa.Domain.Common;
+using Despensa.Domain.Fiado;
 using Despensa.Domain.Productos;
 using Despensa.Domain.Ventas;
 using NSubstitute;
@@ -22,7 +23,15 @@ public class ConsultasVentaTests
             TipoVenta.Unidad,
             24m,
             8m);
-        return Venta.Crear(cliente, medioPago, new[] { (producto, 2m) });
+        var clienteFiado = medioPago == MedioPago.Fiado
+            ? ClienteFiado.Crear(cliente ?? "María González")
+            : null;
+
+        return Venta.Crear(
+            clienteFiado?.Nombre ?? cliente,
+            medioPago,
+            new[] { (producto, 2m) },
+            clienteFiadoId: clienteFiado?.Id);
     }
 
     [Fact]

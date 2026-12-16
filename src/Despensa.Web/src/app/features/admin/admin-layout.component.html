@@ -33,8 +33,10 @@
     </nav>
 
     <div class="sidebar-footer">
-      <p class="sidebar-note">Productos y Ventas y caja conectados a la API</p>
-      <p class="sidebar-note muted-note">Resto de los módulos: demostración</p>
+      <p class="sidebar-note">
+        Productos, Ventas y caja, Fiado y Proveedores y compras conectados a la API
+      </p>
+      <p class="sidebar-note muted-note">Stock y Facturación: demostración</p>
     </div>
   </aside>
 
@@ -47,8 +49,8 @@
 
       <div class="user-area">
         <div class="user-info">
-          <span class="user-name">{{ session?.nombre }}</span>
-          <span class="user-role">{{ session?.rol }}</span>
+          <span class="user-name">{{ session()?.nombre }}</span>
+          <span class="user-role">{{ session()?.rol }}</span>
         </div>
         <button class="logout-btn" type="button" (click)="logout()">Cerrar sesión</button>
       </div>

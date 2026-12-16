@@ -67,17 +67,20 @@ public class VentaTests
     }
 
     [Fact]
-    public void Crear_RecortaElNombreDelClienteYGuardaVentaFiada()
+    public void Crear_RecortaElNombreDelClienteYGuardaVentaFiadaRegistrada()
     {
         var producto = CrearProducto();
+        var clienteFiadoId = Guid.NewGuid();
 
         var venta = Venta.Crear(
             "  María González  ",
             MedioPago.Fiado,
-            new[] { (producto, 1m) });
+            new[] { (producto, 1m) },
+            clienteFiadoId: clienteFiadoId);
 
         Assert.Equal("María González", venta.Cliente);
         Assert.Equal(MedioPago.Fiado, venta.MedioPago);
+        Assert.Equal(clienteFiadoId, venta.ClienteFiadoId);
     }
 
     [Theory]
@@ -90,8 +93,47 @@ public class VentaTests
         var producto = CrearProducto();
 
         AssertBusinessRule(
-            () => Venta.Crear(cliente, MedioPago.Fiado, new[] { (producto, 1m) }),
+            () => Venta.Crear(cliente, MedioPago.Fiado, new[] { (producto, 1m) }, clienteFiadoId: Guid.NewGuid()),
             "venta_cliente_fiado_requerido");
+
+        Assert.Equal(24m, producto.StockActual);
+    }
+
+    [Fact]
+    public void Crear_VentaFiadaSinClienteRegistrado_LanzaExcepcionDeNegocio()
+    {
+        var producto = CrearProducto();
+
+        AssertBusinessRule(
+            () => Venta.Crear("María González", MedioPago.Fiado, new[] { (producto, 1m) }),
+            "venta_cliente_fiado_requerido");
+
+        Assert.Equal(24m, producto.StockActual);
+    }
+
+    [Fact]
+    public void Crear_VentaFiadaConClienteVacio_LanzaExcepcionDeNegocio()
+    {
+        var producto = CrearProducto();
+
+        AssertBusinessRule(
+            () => Venta.Crear("María González", MedioPago.Fiado, new[] { (producto, 1m) }, clienteFiadoId: Guid.Empty),
+            "venta_cliente_fiado_requerido");
+
+        Assert.Equal(24m, producto.StockActual);
+    }
+
+    [Theory]
+    [InlineData(MedioPago.Efectivo)]
+    [InlineData(MedioPago.Tarjeta)]
+    [InlineData(MedioPago.Transferencia)]
+    public void Crear_VentaNoFiadaConClienteFiado_LanzaExcepcionDeNegocio(MedioPago medioPago)
+    {
+        var producto = CrearProducto();
+
+        AssertBusinessRule(
+            () => Venta.Crear(null, medioPago, new[] { (producto, 1m) }, clienteFiadoId: Guid.NewGuid()),
+            "venta_cliente_fiado_invalido");
 
         Assert.Equal(24m, producto.StockActual);
     }

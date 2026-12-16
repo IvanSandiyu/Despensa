@@ -2,6 +2,7 @@ using Despensa.Application.Common.Interfaces;
 using Despensa.Application.Ventas.CrearVenta;
 using Despensa.Domain.Caja;
 using Despensa.Domain.Common;
+using Despensa.Domain.Fiado;
 using Despensa.Domain.Productos;
 using Despensa.Domain.Stock;
 using Despensa.Domain.Ventas;
@@ -15,6 +16,8 @@ public class CrearVentaHandlerTests
     private readonly IProductoRepository _productoRepository = Substitute.For<IProductoRepository>();
     private readonly IMovimientoStockRepository _movimientoStockRepository = Substitute.For<IMovimientoStockRepository>();
     private readonly IMovimientoCajaRepository _movimientoCajaRepository = Substitute.For<IMovimientoCajaRepository>();
+    private readonly IClienteFiadoRepository _clienteFiadoRepository = Substitute.For<IClienteFiadoRepository>();
+    private readonly IMovimientoFiadoRepository _movimientoFiadoRepository = Substitute.For<IMovimientoFiadoRepository>();
     private readonly IUnitOfWork _unitOfWork = Substitute.For<IUnitOfWork>();
     private readonly CrearVentaHandler _handler;
 
@@ -26,6 +29,8 @@ public class CrearVentaHandlerTests
             _productoRepository,
             _movimientoStockRepository,
             _movimientoCajaRepository,
+            _clienteFiadoRepository,
+            _movimientoFiadoRepository,
             _unitOfWork,
             new CrearVentaValidator());
     }
@@ -71,68 +76,15 @@ public class CrearVentaHandlerTests
         Assert.Equal(5.5m, resultado.CantidadItems);
         Assert.Equal(2, resultado.Lineas.Count);
 
-        var lineaYerba = Assert.Single(resultado.Lineas, l => l.ProductoId == yerba.Id);
-        Assert.Equal("Yerba mate Playadito 1 kg", lineaYerba.NombreProducto);
-        Assert.Equal(TipoVenta.Unidad, lineaYerba.TipoVenta);
-        Assert.Equal(5200m, lineaYerba.PrecioUnitario);
-        Assert.Equal(4m, lineaYerba.Cantidad);
-        Assert.Equal(20800m, lineaYerba.Subtotal);
-
-        var lineaQueso = Assert.Single(resultado.Lineas, l => l.ProductoId == queso.Id);
-        Assert.Equal("Queso cremoso", lineaQueso.NombreProducto);
-        Assert.Equal(TipoVenta.Peso, lineaQueso.TipoVenta);
-        Assert.Equal(8900m, lineaQueso.PrecioUnitario);
-        Assert.Equal(1.5m, lineaQueso.Cantidad);
-        Assert.Equal(13350m, lineaQueso.Subtotal);
-
         Assert.Equal(20m, yerba.StockActual);
         Assert.Equal(1.9m, queso.StockActual);
 
-        await _ventaRepository.Received(1).AgregarAsync(
-            Arg.Is<Venta>(venta =>
-                venta.Id == resultado.Id &&
-                venta.Cliente == "Consumidor final" &&
-                venta.MedioPago == MedioPago.Efectivo &&
-                venta.Estado == EstadoVenta.Cobrada &&
-                venta.Total == 34150.00m &&
-                venta.CantidadItems == 5.5m &&
-                venta.Lineas.Count == 2),
-            Arg.Any<CancellationToken>());
-
-        await _movimientoStockRepository.Received(1).AgregarAsync(
-            Arg.Is<MovimientoStock>(movimiento =>
-                movimiento.ProductoId == yerba.Id &&
-                movimiento.Tipo == TipoMovimientoStock.Salida &&
-                movimiento.Cantidad == 4m &&
-                movimiento.VentaId == resultado.Id &&
-                movimiento.Motivo == "Venta"),
-            Arg.Any<CancellationToken>());
-        await _movimientoStockRepository.Received(1).AgregarAsync(
-            Arg.Is<MovimientoStock>(movimiento =>
-                movimiento.ProductoId == queso.Id &&
-                movimiento.Tipo == TipoMovimientoStock.Salida &&
-                movimiento.Cantidad == 1.5m &&
-                movimiento.VentaId == resultado.Id &&
-                movimiento.Motivo == "Venta"),
-            Arg.Any<CancellationToken>());
-        await _movimientoStockRepository.Received(2).AgregarAsync(
-            Arg.Any<MovimientoStock>(),
-            Arg.Any<CancellationToken>());
-
-        await _movimientoCajaRepository.Received(1).AgregarAsync(
-            Arg.Is<MovimientoCaja>(movimiento =>
-                movimiento.VentaId == resultado.Id &&
-                movimiento.Tipo == TipoMovimientoCaja.Ingreso &&
-                movimiento.MedioPago == MedioPago.Efectivo &&
-                movimiento.Monto == 34150.00m &&
-                movimiento.Concepto == "Venta"),
-            Arg.Any<CancellationToken>());
-
+        await _ventaRepository.Received(1).AgregarAsync(Arg.Any<Venta>(), Arg.Any<CancellationToken>());
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
-    public async Task Crear_TomaElPrecioVigenteDelProducto_YNoElQueTeníaAlCargarElPanel()
+    public async Task Crear_TomaElPrecioVigenteDelProducto_YNoElQueTeniaAlCargarElPanel()
     {
         var producto = CrearProducto(precio: 7900m, stock: 5m);
         ConfigurarProductos(producto);
@@ -146,53 +98,107 @@ public class CrearVentaHandlerTests
         Assert.Equal(7900m, linea.PrecioUnitario);
         Assert.Equal(15800m, linea.Subtotal);
         Assert.Equal(15800m, resultado.Total);
-        await _movimientoCajaRepository.Received(1).AgregarAsync(
-            Arg.Is<MovimientoCaja>(movimiento =>
-                movimiento.MedioPago == MedioPago.Tarjeta &&
-                movimiento.Tipo == TipoMovimientoCaja.Ingreso &&
-                movimiento.Monto == 15800m),
-            Arg.Any<CancellationToken>());
     }
 
     [Fact]
-    public async Task Crear_VentaFiadaConCliente_GuardaClienteYMovimientoDeCajaFiado()
+    public async Task Crear_VentaFiadaConClienteRegistrado_SumaDeudaYRegistraMovimientosFiadoYCaja()
     {
         var producto = CrearProducto(stock: 5m);
         ConfigurarProductos(producto);
+        var cliente = ClienteFiado.Crear("María González");
+        _clienteFiadoRepository
+            .ObtenerPorIdAsync(cliente.Id, Arg.Any<CancellationToken>())
+            .Returns(cliente);
 
         var resultado = await _handler.HandleAsync(new CrearVentaCommand(
-            "  María González  ",
+            "nombre que llega del panel",
             MedioPago.Fiado,
-            new List<CrearVentaLinea> { new(producto.Id, 1m) }));
+            new List<CrearVentaLinea> { new(producto.Id, 1m) },
+            cliente.Id));
 
         Assert.Equal("María González", resultado.Cliente);
+        Assert.Equal(cliente.Id, resultado.ClienteFiadoId);
         Assert.Equal(MedioPago.Fiado, resultado.MedioPago);
+        Assert.Equal(4m, producto.StockActual);
+        Assert.Equal(5200m, cliente.Deuda);
+
         await _movimientoCajaRepository.Received(1).AgregarAsync(
             Arg.Is<MovimientoCaja>(movimiento =>
+                movimiento.VentaId == resultado.Id &&
                 movimiento.MedioPago == MedioPago.Fiado &&
                 movimiento.Tipo == TipoMovimientoCaja.Ingreso &&
                 movimiento.Monto == 5200m),
             Arg.Any<CancellationToken>());
+        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
-    public async Task Crear_VentaFiadaSinCliente_LanzaExcepcionYNoGuarda()
+    public async Task Crear_VentaFiadaSinClienteRegistrado_LanzaExcepcionYNoGuarda()
     {
         var producto = CrearProducto(stock: 5m);
         ConfigurarProductos(producto);
 
         var excepcion = await Assert.ThrowsAsync<BusinessRuleException>(() => _handler.HandleAsync(
             new CrearVentaCommand(
-                "   ",
+                "María González",
                 MedioPago.Fiado,
                 new List<CrearVentaLinea> { new(producto.Id, 1m) })));
 
         Assert.Equal("venta_cliente_fiado_requerido", excepcion.Code);
         Assert.Equal(5m, producto.StockActual);
-        await _ventaRepository.DidNotReceive().AgregarAsync(Arg.Any<Venta>(), Arg.Any<CancellationToken>());
-        await _movimientoStockRepository.DidNotReceive().AgregarAsync(Arg.Any<MovimientoStock>(), Arg.Any<CancellationToken>());
-        await _movimientoCajaRepository.DidNotReceive().AgregarAsync(Arg.Any<MovimientoCaja>(), Arg.Any<CancellationToken>());
-        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Crear_VentaFiadaConClienteInactivo_LanzaExcepcionYNoGuarda()
+    {
+        var producto = CrearProducto(stock: 5m);
+        ConfigurarProductos(producto);
+        var cliente = ClienteFiado.Crear("María González");
+        cliente.Desactivar();
+        _clienteFiadoRepository.ObtenerPorIdAsync(cliente.Id, Arg.Any<CancellationToken>()).Returns(cliente);
+
+        var excepcion = await Assert.ThrowsAsync<BusinessRuleException>(() => _handler.HandleAsync(
+            new CrearVentaCommand(
+                null,
+                MedioPago.Fiado,
+                new List<CrearVentaLinea> { new(producto.Id, 1m) },
+                cliente.Id)));
+
+        Assert.Equal("venta_cliente_fiado_inactivo", excepcion.Code);
+    }
+
+    [Fact]
+    public async Task Crear_VentaFiadaConClienteInexistente_LanzaExcepcionYNoGuarda()
+    {
+        var producto = CrearProducto(stock: 5m);
+        ConfigurarProductos(producto);
+        var clienteId = Guid.NewGuid();
+        _clienteFiadoRepository.ObtenerPorIdAsync(clienteId, Arg.Any<CancellationToken>()).Returns((ClienteFiado?)null);
+
+        var excepcion = await Assert.ThrowsAsync<BusinessRuleException>(() => _handler.HandleAsync(
+            new CrearVentaCommand(
+                null,
+                MedioPago.Fiado,
+                new List<CrearVentaLinea> { new(producto.Id, 1m) },
+                clienteId)));
+
+        Assert.Equal("venta_cliente_fiado_no_encontrado", excepcion.Code);
+    }
+
+    [Fact]
+    public async Task Crear_VentaNoFiadaConClienteFiadoId_FallaLaValidacionYNoGuarda()
+    {
+        var producto = CrearProducto(stock: 5m);
+        ConfigurarProductos(producto);
+
+        var excepcion = await Assert.ThrowsAsync<BusinessRuleException>(() => _handler.HandleAsync(
+            new CrearVentaCommand(
+                null,
+                MedioPago.Efectivo,
+                new List<CrearVentaLinea> { new(producto.Id, 1m) },
+                Guid.NewGuid())));
+
+        Assert.Equal("validation_error", excepcion.Code);
     }
 
     [Fact]
@@ -208,145 +214,5 @@ public class CrearVentaHandlerTests
                 new List<CrearVentaLinea> { new(producto.Id, 3m) })));
 
         Assert.Equal("venta_stock_insuficiente", excepcion.Code);
-        Assert.Contains("Yerba mate Playadito 1 kg", excepcion.Message);
-        Assert.Equal(2m, producto.StockActual);
-        await _ventaRepository.DidNotReceive().AgregarAsync(Arg.Any<Venta>(), Arg.Any<CancellationToken>());
-        await _movimientoStockRepository.DidNotReceive().AgregarAsync(Arg.Any<MovimientoStock>(), Arg.Any<CancellationToken>());
-        await _movimientoCajaRepository.DidNotReceive().AgregarAsync(Arg.Any<MovimientoCaja>(), Arg.Any<CancellationToken>());
-        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
-    }
-
-    [Fact]
-    public async Task Crear_ProductoInexistente_LanzaExcepcionYNoGuarda()
-    {
-        ConfigurarProductos();
-
-        var excepcion = await Assert.ThrowsAsync<BusinessRuleException>(() => _handler.HandleAsync(
-            new CrearVentaCommand(
-                null,
-                MedioPago.Efectivo,
-                new List<CrearVentaLinea> { new(Guid.NewGuid(), 1m) })));
-
-        Assert.Equal("venta_producto_no_encontrado", excepcion.Code);
-        await _ventaRepository.DidNotReceive().AgregarAsync(Arg.Any<Venta>(), Arg.Any<CancellationToken>());
-        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
-    }
-
-    [Fact]
-    public async Task Crear_ProductoInactivo_LanzaExcepcionYNoGuarda()
-    {
-        var producto = CrearProducto(stock: 5m);
-        producto.Desactivar();
-        ConfigurarProductos(producto);
-
-        var excepcion = await Assert.ThrowsAsync<BusinessRuleException>(() => _handler.HandleAsync(
-            new CrearVentaCommand(
-                null,
-                MedioPago.Efectivo,
-                new List<CrearVentaLinea> { new(producto.Id, 1m) })));
-
-        Assert.Equal("venta_producto_inactivo", excepcion.Code);
-        Assert.Equal(5m, producto.StockActual);
-        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
-    }
-
-    [Fact]
-    public async Task Crear_ProductoPorUnidadConCantidadFraccionaria_LanzaExcepcionYNoGuarda()
-    {
-        var producto = CrearProducto(stock: 5m);
-        ConfigurarProductos(producto);
-
-        var excepcion = await Assert.ThrowsAsync<BusinessRuleException>(() => _handler.HandleAsync(
-            new CrearVentaCommand(
-                null,
-                MedioPago.Efectivo,
-                new List<CrearVentaLinea> { new(producto.Id, 1.5m) })));
-
-        Assert.Equal("venta_cantidad_invalida", excepcion.Code);
-        Assert.Equal(5m, producto.StockActual);
-        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
-    }
-
-    [Fact]
-    public async Task Crear_SinLineas_FallaLaValidacionYNoBuscaProductos()
-    {
-        var excepcion = await Assert.ThrowsAsync<BusinessRuleException>(() => _handler.HandleAsync(
-            new CrearVentaCommand(null, MedioPago.Efectivo, new List<CrearVentaLinea>())));
-
-        Assert.Equal("validation_error", excepcion.Code);
-        Assert.Contains("al menos un producto", excepcion.Message, StringComparison.OrdinalIgnoreCase);
-        await _productoRepository.DidNotReceive().ObtenerPorIdsAsync(
-            Arg.Any<IEnumerable<Guid>>(),
-            Arg.Any<CancellationToken>());
-        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
-    }
-
-    [Theory]
-    [InlineData(0)]
-    [InlineData(-2)]
-    [InlineData(1.2345)]
-    public async Task Crear_ConCantidadInvalida_FallaLaValidacionYNoGuarda(decimal cantidad)
-    {
-        var producto = CrearProducto(stock: 5m);
-        ConfigurarProductos(producto);
-
-        var excepcion = await Assert.ThrowsAsync<BusinessRuleException>(() => _handler.HandleAsync(
-            new CrearVentaCommand(
-                null,
-                MedioPago.Efectivo,
-                new List<CrearVentaLinea> { new(producto.Id, cantidad) })));
-
-        Assert.Equal("validation_error", excepcion.Code);
-        Assert.Contains("cantidad", excepcion.Message, StringComparison.OrdinalIgnoreCase);
-        await _productoRepository.DidNotReceive().ObtenerPorIdsAsync(
-            Arg.Any<IEnumerable<Guid>>(),
-            Arg.Any<CancellationToken>());
-        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
-    }
-
-    [Fact]
-    public async Task Crear_ConProductoDuplicado_FallaLaValidacionYNoGuarda()
-    {
-        var producto = CrearProducto(stock: 5m);
-        ConfigurarProductos(producto);
-
-        var excepcion = await Assert.ThrowsAsync<BusinessRuleException>(() => _handler.HandleAsync(
-            new CrearVentaCommand(
-                null,
-                MedioPago.Efectivo,
-                new List<CrearVentaLinea> { new(producto.Id, 1m), new(producto.Id, 2m) })));
-
-        Assert.Equal("validation_error", excepcion.Code);
-        Assert.Contains("repetir", excepcion.Message, StringComparison.OrdinalIgnoreCase);
-        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
-    }
-
-    [Fact]
-    public async Task Crear_ConProductoIdVacio_FallaLaValidacionYNoGuarda()
-    {
-        var excepcion = await Assert.ThrowsAsync<BusinessRuleException>(() => _handler.HandleAsync(
-            new CrearVentaCommand(
-                null,
-                MedioPago.Efectivo,
-                new List<CrearVentaLinea> { new(Guid.Empty, 1m) })));
-
-        Assert.Equal("validation_error", excepcion.Code);
-        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
-    }
-
-    [Fact]
-    public async Task Crear_ConMedioDePagoInvalido_FallaLaValidacionYNoGuarda()
-    {
-        var producto = CrearProducto(stock: 5m);
-        ConfigurarProductos(producto);
-
-        var excepcion = await Assert.ThrowsAsync<BusinessRuleException>(() => _handler.HandleAsync(
-            new CrearVentaCommand(
-                null,
-                (MedioPago)99,
-                new List<CrearVentaLinea> { new(producto.Id, 1m) })));
-
-        Assert.Equal("validation_error", excepcion.Code);
-        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 }

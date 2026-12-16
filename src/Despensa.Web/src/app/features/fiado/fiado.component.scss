@@ -2,6 +2,24 @@
   margin-top: 18px;
 }
 
+.load-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 16px;
+  padding: 10px 14px;
+  border: 1px solid #efc9c1;
+  border-radius: 12px;
+  background: #fbe8e5;
+  color: #a33a2b;
+  font-size: 13px;
+}
+
+.load-error-top {
+  margin-top: 0;
+}
+
 .pago-acciones {
   display: flex;
   justify-content: flex-start;

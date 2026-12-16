@@ -26,13 +26,18 @@ public sealed class ProductosApiFixture : IAsyncLifetime
             .Build();
         await _contenedor.StartAsync();
 
+        const string adminUsuario = "admin@despensa.local";
+        const string adminPassword = "IntegrationTests-Admin-Password-2026!";
+
         var variables = new Dictionary<string, string?>
         {
             ["ConnectionStrings__DefaultConnection"] = _contenedor.GetConnectionString(),
             ["Jwt__Key"] = "IntegrationTests-Super-Secret-Key-Only-For-Tests-2026!",
             ["Jwt__Issuer"] = "Despensa.Api.Tests",
             ["Jwt__Audience"] = "Despensa.Web.Tests",
-            ["Seed__DemoProducts"] = "false"
+            ["Seed__DemoProducts"] = "false",
+            ["Seed__AdminUsuario"] = adminUsuario,
+            ["Seed__AdminPassword"] = adminPassword
         };
 
         foreach (var (clave, valor) in variables)
@@ -45,7 +50,7 @@ public sealed class ProductosApiFixture : IAsyncLifetime
         Factory = new ProductosApiFactory();
         Client = Factory.CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = true });
 
-        var login = await Client.PostAsJsonAsync("/api/auth/login", new { usuario = "admin", password = "Admin1234!" });
+        var login = await Client.PostAsJsonAsync("/api/auth/login", new { usuario = adminUsuario, password = adminPassword });
         login.EnsureSuccessStatusCode();
     }
 

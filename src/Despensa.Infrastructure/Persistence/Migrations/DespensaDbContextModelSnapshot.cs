@@ -45,7 +45,7 @@ namespace Despensa.Infrastructure.Persistence.Migrations
                     b.Property<int>("Tipo")
                         .HasColumnType("int");
 
-                    b.Property<Guid>("VentaId")
+                    b.Property<Guid?>("VentaId")
                         .HasColumnType("uniqueidentifier");
 
                     b.HasKey("Id");
@@ -55,6 +55,161 @@ namespace Despensa.Infrastructure.Persistence.Migrations
                     b.HasIndex("VentaId");
 
                     b.ToTable("MovimientosCaja", (string)null);
+                });
+
+            modelBuilder.Entity("Despensa.Domain.Compras.Compra", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("CantidadItems")
+                        .HasColumnType("decimal(18,3)");
+
+                    b.Property<string>("Comprobante")
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.Property<int>("Estado")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("FechaRecepcionUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("FechaUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("Numero")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Numero"));
+
+                    b.Property<Guid>("ProveedorId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("Total")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Estado");
+
+                    b.HasIndex("FechaUtc");
+
+                    b.HasIndex("Numero")
+                        .IsUnique();
+
+                    b.HasIndex("ProveedorId");
+
+                    b.ToTable("Compras", (string)null);
+                });
+
+            modelBuilder.Entity("Despensa.Domain.Compras.CompraLinea", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("Cantidad")
+                        .HasColumnType("decimal(18,3)");
+
+                    b.Property<Guid>("CompraId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("NombreProducto")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<decimal>("PrecioUnitario")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<Guid>("ProductoId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("Subtotal")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int>("TipoVenta")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CompraId");
+
+                    b.HasIndex("ProductoId");
+
+                    b.ToTable("CompraLineas", (string)null);
+                });
+
+            modelBuilder.Entity("Despensa.Domain.Fiado.ClienteFiado", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("Activo")
+                        .HasColumnType("bit");
+
+                    b.Property<decimal>("Deuda")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<DateTime>("FechaActualizacionUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("FechaCreacionUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Nombre")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("Telefono")
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Activo");
+
+                    b.HasIndex("Nombre")
+                        .IsUnique();
+
+                    b.ToTable("ClientesFiado", (string)null);
+                });
+
+            modelBuilder.Entity("Despensa.Domain.Fiado.MovimientoFiado", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ClienteFiadoId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("FechaUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<decimal>("Monto")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int>("Tipo")
+                        .HasColumnType("int");
+
+                    b.Property<Guid?>("VentaId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClienteFiadoId");
+
+                    b.HasIndex("FechaUtc");
+
+                    b.HasIndex("VentaId");
+
+                    b.ToTable("MovimientosFiado", (string)null);
                 });
 
             modelBuilder.Entity("Despensa.Domain.Productos.Producto", b =>
@@ -111,6 +266,48 @@ namespace Despensa.Infrastructure.Persistence.Migrations
                     b.ToTable("Productos", (string)null);
                 });
 
+            modelBuilder.Entity("Despensa.Domain.Proveedores.Proveedor", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("Activo")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Contacto")
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<DateTime>("FechaActualizacionUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("FechaCreacionUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Nombre")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<string>("Rubro")
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
+                    b.Property<string>("Telefono")
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Activo");
+
+                    b.HasIndex("Nombre")
+                        .IsUnique();
+
+                    b.ToTable("Proveedores", (string)null);
+                });
+
             modelBuilder.Entity("Despensa.Domain.Stock.MovimientoStock", b =>
                 {
                     b.Property<Guid>("Id")
@@ -119,6 +316,9 @@ namespace Despensa.Infrastructure.Persistence.Migrations
 
                     b.Property<decimal>("Cantidad")
                         .HasColumnType("decimal(18,3)");
+
+                    b.Property<Guid?>("CompraId")
+                        .HasColumnType("uniqueidentifier");
 
                     b.Property<DateTime>("FechaUtc")
                         .HasColumnType("datetime2");
@@ -138,6 +338,8 @@ namespace Despensa.Infrastructure.Persistence.Migrations
                         .HasColumnType("uniqueidentifier");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("CompraId");
 
                     b.HasIndex("FechaUtc");
 
@@ -200,6 +402,9 @@ namespace Despensa.Infrastructure.Persistence.Migrations
                         .HasMaxLength(150)
                         .HasColumnType("nvarchar(150)");
 
+                    b.Property<Guid?>("ClienteFiadoId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<int>("Estado")
                         .HasColumnType("int");
 
@@ -222,6 +427,8 @@ namespace Despensa.Infrastructure.Persistence.Migrations
                         .HasColumnType("decimal(18,2)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("ClienteFiadoId");
 
                     b.HasIndex("Estado");
 
@@ -276,12 +483,54 @@ namespace Despensa.Infrastructure.Persistence.Migrations
                     b.HasOne("Despensa.Domain.Ventas.Venta", null)
                         .WithMany()
                         .HasForeignKey("VentaId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("Despensa.Domain.Compras.Compra", b =>
+                {
+                    b.HasOne("Despensa.Domain.Proveedores.Proveedor", null)
+                        .WithMany()
+                        .HasForeignKey("ProveedorId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Despensa.Domain.Compras.CompraLinea", b =>
+                {
+                    b.HasOne("Despensa.Domain.Compras.Compra", null)
+                        .WithMany("Lineas")
+                        .HasForeignKey("CompraId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Despensa.Domain.Productos.Producto", null)
+                        .WithMany()
+                        .HasForeignKey("ProductoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Despensa.Domain.Fiado.MovimientoFiado", b =>
+                {
+                    b.HasOne("Despensa.Domain.Fiado.ClienteFiado", null)
+                        .WithMany()
+                        .HasForeignKey("ClienteFiadoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Despensa.Domain.Ventas.Venta", null)
+                        .WithMany()
+                        .HasForeignKey("VentaId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
             modelBuilder.Entity("Despensa.Domain.Stock.MovimientoStock", b =>
                 {
+                    b.HasOne("Despensa.Domain.Compras.Compra", null)
+                        .WithMany()
+                        .HasForeignKey("CompraId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("Despensa.Domain.Productos.Producto", null)
                         .WithMany()
                         .HasForeignKey("ProductoId")
@@ -291,6 +540,14 @@ namespace Despensa.Infrastructure.Persistence.Migrations
                     b.HasOne("Despensa.Domain.Ventas.Venta", null)
                         .WithMany()
                         .HasForeignKey("VentaId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("Despensa.Domain.Ventas.Venta", b =>
+                {
+                    b.HasOne("Despensa.Domain.Fiado.ClienteFiado", null)
+                        .WithMany()
+                        .HasForeignKey("ClienteFiadoId")
                         .OnDelete(DeleteBehavior.Restrict);
                 });
 
@@ -307,6 +564,11 @@ namespace Despensa.Infrastructure.Persistence.Migrations
                         .HasForeignKey("VentaId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("Despensa.Domain.Compras.Compra", b =>
+                {
+                    b.Navigation("Lineas");
                 });
 
             modelBuilder.Entity("Despensa.Domain.Ventas.Venta", b =>

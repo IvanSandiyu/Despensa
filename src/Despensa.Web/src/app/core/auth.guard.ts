@@ -2,22 +2,22 @@
 import { CanActivateFn, Router } from '@angular/router';
 import { AuthService } from './auth.service';
 
-export const authGuard: CanActivateFn = () => {
+export const authGuard: CanActivateFn = async () => {
   const auth = inject(AuthService);
   const router = inject(Router);
 
-  if (auth.isAuthenticated()) {
+  if (auth.getSession() || (await auth.validarSesion())) {
     return true;
   }
 
   return router.createUrlTree(['/login']);
 };
 
-export const loginRedirectGuard: CanActivateFn = () => {
+export const loginRedirectGuard: CanActivateFn = async () => {
   const auth = inject(AuthService);
   const router = inject(Router);
 
-  if (auth.isAuthenticated()) {
+  if (auth.getSession() || (await auth.validarSesion())) {
     return router.createUrlTree(['/admin']);
   }
 

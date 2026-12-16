@@ -1,6 +1,7 @@
 using Despensa.Application.Common.Interfaces;
 using Despensa.Domain.Caja;
 using Despensa.Domain.Common;
+using Despensa.Domain.Fiado;
 using Despensa.Domain.Productos;
 using Despensa.Domain.Stock;
 using Despensa.Domain.Ventas;
@@ -14,6 +15,8 @@ public sealed class CrearVentaHandler
     private readonly IProductoRepository _productoRepository;
     private readonly IMovimientoStockRepository _movimientoStockRepository;
     private readonly IMovimientoCajaRepository _movimientoCajaRepository;
+    private readonly IClienteFiadoRepository _clienteFiadoRepository;
+    private readonly IMovimientoFiadoRepository _movimientoFiadoRepository;
     private readonly IUnitOfWork _unitOfWork;
     private readonly IValidator<CrearVentaCommand> _validator;
 
@@ -22,6 +25,8 @@ public sealed class CrearVentaHandler
         IProductoRepository productoRepository,
         IMovimientoStockRepository movimientoStockRepository,
         IMovimientoCajaRepository movimientoCajaRepository,
+        IClienteFiadoRepository clienteFiadoRepository,
+        IMovimientoFiadoRepository movimientoFiadoRepository,
         IUnitOfWork unitOfWork,
         IValidator<CrearVentaCommand> validator)
     {
@@ -29,6 +34,8 @@ public sealed class CrearVentaHandler
         _productoRepository = productoRepository;
         _movimientoStockRepository = movimientoStockRepository;
         _movimientoCajaRepository = movimientoCajaRepository;
+        _clienteFiadoRepository = clienteFiadoRepository;
+        _movimientoFiadoRepository = movimientoFiadoRepository;
         _unitOfWork = unitOfWork;
         _validator = validator;
     }
@@ -40,6 +47,32 @@ public sealed class CrearVentaHandler
         {
             var errors = string.Join(" ", validation.Errors.Select(e => e.ErrorMessage));
             throw new BusinessRuleException("validation_error", errors);
+        }
+
+        // Una venta fiada siempre requiere un cliente registrado en la cuenta corriente.
+        ClienteFiado? clienteFiado = null;
+        if (command.MedioPago == MedioPago.Fiado)
+        {
+            if (!command.ClienteFiadoId.HasValue || command.ClienteFiadoId == Guid.Empty)
+            {
+                throw new BusinessRuleException(
+                    "venta_cliente_fiado_requerido",
+                    "Para una venta fiada tenés que seleccionar un cliente registrado.");
+            }
+
+            clienteFiado = await _clienteFiadoRepository.ObtenerPorIdAsync(
+                    command.ClienteFiadoId.Value,
+                    cancellationToken)
+                ?? throw new BusinessRuleException(
+                    "venta_cliente_fiado_no_encontrado",
+                    $"El cliente con identificador '{command.ClienteFiadoId}' no existe.");
+
+            if (!clienteFiado.Activo)
+            {
+                throw new BusinessRuleException(
+                    "venta_cliente_fiado_inactivo",
+                    $"El cliente '{clienteFiado.Nombre}' está inactivo y no puede comprar fiado.");
+            }
         }
 
         var productoIds = command.Lineas.Select(linea => linea.ProductoId).Distinct().ToList();
@@ -59,8 +92,13 @@ public sealed class CrearVentaHandler
             items.Add((producto, linea.Cantidad));
         }
 
-        // El precio se toma del producto en este momento; el comando del cliente nunca lo envía.
-        var venta = Venta.Crear(command.Cliente, command.MedioPago, items);
+        // El precio y el nombre del cliente fiado se toman de los datos vigentes; el comando
+        // del cliente nunca envía precios ni puede pisar el nombre del cliente registrado.
+        var venta = Venta.Crear(
+            clienteFiado?.Nombre ?? command.Cliente,
+            command.MedioPago,
+            items,
+            clienteFiadoId: clienteFiado?.Id);
 
         await _ventaRepository.AgregarAsync(venta, cancellationToken);
 
@@ -87,8 +125,21 @@ public sealed class CrearVentaHandler
                 venta.FechaUtc),
             cancellationToken);
 
-        // Venta, descuento de stock y movimientos de stock/caja se guardan en un único
-        // SaveChanges, que EF Core ejecuta dentro de una transacción atómica.
+        if (clienteFiado is not null)
+        {
+            clienteFiado.RegistrarDeuda(venta.Total, venta.FechaUtc);
+            await _movimientoFiadoRepository.AgregarAsync(
+                MovimientoFiado.Crear(
+                    clienteFiado.Id,
+                    TipoMovimientoFiado.VentaFiada,
+                    venta.Total,
+                    venta.Id,
+                    venta.FechaUtc),
+                cancellationToken);
+        }
+
+        // Venta, descuento de stock, movimientos de stock/caja y deuda fiada se guardan en un
+        // único SaveChanges, que EF Core ejecuta dentro de una transacción atómica.
         await _unitOfWork.SaveChangesAsync(cancellationToken);
 
         return VentaResponse.Desde(venta);

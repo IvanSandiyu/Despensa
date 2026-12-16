@@ -1,6 +1,9 @@
 ﻿using Despensa.Application.Common.Interfaces;
 using Despensa.Domain.Caja;
+using Despensa.Domain.Compras;
+using Despensa.Domain.Fiado;
 using Despensa.Domain.Productos;
+using Despensa.Domain.Proveedores;
 using Despensa.Domain.Stock;
 using Despensa.Domain.Usuarios;
 using Despensa.Domain.Ventas;
@@ -24,6 +27,16 @@ public sealed class DespensaDbContext : DbContext, IUnitOfWork
     public DbSet<MovimientoStock> MovimientosStock => Set<MovimientoStock>();
 
     public DbSet<MovimientoCaja> MovimientosCaja => Set<MovimientoCaja>();
+
+    public DbSet<ClienteFiado> ClientesFiado => Set<ClienteFiado>();
+
+    public DbSet<MovimientoFiado> MovimientosFiado => Set<MovimientoFiado>();
+
+    public DbSet<Proveedor> Proveedores => Set<Proveedor>();
+
+    public DbSet<Compra> Compras => Set<Compra>();
+
+    public DbSet<CompraLinea> CompraLineas => Set<CompraLinea>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
