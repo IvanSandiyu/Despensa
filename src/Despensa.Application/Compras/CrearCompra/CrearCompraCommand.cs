@@ -3,7 +3,8 @@ namespace Despensa.Application.Compras.CrearCompra;
 public sealed record CrearCompraLinea(
     Guid ProductoId,
     decimal Cantidad,
-    decimal PrecioUnitario);
+    decimal PrecioUnitario,
+    bool EsCaja = false);
 
 public sealed record CrearCompraCommand(
     Guid ProveedorId,

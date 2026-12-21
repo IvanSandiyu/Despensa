@@ -12,4 +12,6 @@ public sealed record CrearProductoCommand(
     decimal StockMinimo,
     decimal? PrecioCosto = null,
     Guid? ProveedorId = null,
-    string? CodigoProveedor = null);
+    string? CodigoProveedor = null,
+    int? UnidadesPorCaja = null,
+    decimal? GananciaPorcentaje = null);

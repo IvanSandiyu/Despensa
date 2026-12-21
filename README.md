@@ -1,6 +1,6 @@
-# Despensa
+# Despensa Teo
 
-Sistema de gestión de despensa.
+Sistema de gestión para Despensa Teo.
 
 ## Estructura
 
@@ -87,8 +87,10 @@ Todos los endpoints requieren la cookie de sesión. Reglas principales:
 - El stock solo se define al crear el producto; editar el producto no lo modifica. Las ventas lo descuentan y las anulaciones lo reponen generando movimientos; el resto de los ajustes se hará desde el módulo Stock.
 - Los importes y cantidades usan `decimal`.
 - Cada producto puede guardar proveedor, precio de costo y código de proveedor (`CodigoProveedor`).
+- `UnidadesPorCaja` (opcional) indica cuántas unidades trae una caja (por ejemplo, alfajores de a 24). En la compra la línea se marca como caja por defecto (se puede desmarcar para comprar unidades sueltas): la cantidad se carga en cajas, el precio es por caja y el stock ingresa en unidades (cajas × unidades por caja). El detalle de la compra conserva cuántas cajas y cuántas unidades ingresaron.
 - En la pantalla de productos se puede ordenar por precio (menor/mayor) haciendo clic en la columna Precio.
-- Al crear/editar, el campo **Ganancia %** permite calcular automáticamente el precio de venta a partir del costo (y también recalcula el % si se modifica el precio con un costo cargado). El porcentaje es una ayuda de la UI; en la base se guardan precio de costo y precio de venta.
+- Al crear/editar, el campo **Ganancia %** permite calcular automáticamente el precio de venta a partir del costo (y también recalcula el % si se modifica el precio con un costo cargado). El porcentaje se guarda en el producto (`GananciaPorcentaje`) y se usa para las compras por caja.
+- Al registrar una compra por caja se calcula el costo unitario (precio de la caja ÷ unidades por caja) y, si el producto tiene un margen de ganancia guardado, se actualiza su precio público por unidad. Ambos valores se pueden editar luego desde el catálogo.
 
 ### Importación y exportación de Excel
 

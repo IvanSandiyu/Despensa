@@ -15,6 +15,8 @@ public sealed class ProductoConfiguration : IEntityTypeConfiguration<Producto>
         builder.Property(x => x.CodigoBarras).HasMaxLength(Producto.CodigoBarrasMaxLength);
         builder.Property(x => x.PrecioCosto).HasColumnType("decimal(18,2)");
         builder.Property(x => x.CodigoProveedor).HasMaxLength(Producto.CodigoProveedorMaxLength);
+        builder.Property(x => x.UnidadesPorCaja);
+        builder.Property(x => x.GananciaPorcentaje).HasColumnType("decimal(18,2)");
         builder.Property(x => x.Categoria).HasMaxLength(Producto.CategoriaMaxLength).IsRequired();
         builder.Property(x => x.PrecioVenta).HasColumnType("decimal(18,2)").IsRequired();
         builder.Property(x => x.TipoVenta).HasConversion<int>().IsRequired();

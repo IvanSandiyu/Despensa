@@ -58,7 +58,7 @@ public sealed class CrearCompraHandler
         var productos = await _productoRepository.ObtenerPorIdsAsync(productoIds, cancellationToken);
         var productosPorId = productos.ToDictionary(producto => producto.Id);
 
-        var items = new List<(Producto Producto, decimal Cantidad, decimal PrecioUnitario)>(command.Lineas.Count);
+        var items = new List<Compra.Item>(command.Lineas.Count);
         foreach (var linea in command.Lineas)
         {
             if (!productosPorId.TryGetValue(linea.ProductoId, out var producto))
@@ -68,11 +68,26 @@ public sealed class CrearCompraHandler
                     $"El producto con identificador '{linea.ProductoId}' no existe.");
             }
 
-            items.Add((producto, linea.Cantidad, linea.PrecioUnitario));
+            items.Add(new Compra.Item(producto, linea.Cantidad, linea.PrecioUnitario, linea.EsCaja));
         }
 
         // El total, los subtotales y el nombre de cada producto se calculan del lado del servidor.
         var compra = Compra.Crear(proveedor.Id, command.Comprobante, items);
+
+        // En compras por caja se actualiza el costo unitario (precio de la caja / unidades)
+        // y el precio público con el margen de ganancia del producto.
+        foreach (var linea in compra.Lineas)
+        {
+            if (!linea.EsCaja || linea.UnidadesPorCaja is not > 0)
+            {
+                continue;
+            }
+
+            var producto = productosPorId[linea.ProductoId];
+            producto.ActualizarPreciosPorCompra(
+                linea.PrecioUnitario / linea.UnidadesPorCaja.Value,
+                producto.CalcularMargen());
+        }
 
         if (command.RecibirAhora)
         {

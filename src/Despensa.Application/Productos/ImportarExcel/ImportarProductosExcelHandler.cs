@@ -197,7 +197,9 @@ public sealed class ImportarProductosExcelHandler
                         existente.StockMinimo,
                         nuevoCosto,
                         proveedorId ?? existente.ProveedorId,
-                        nuevoCodigoProveedor);
+                        nuevoCodigoProveedor,
+                        existente.UnidadesPorCaja,
+                        existente.GananciaPorcentaje);
 
                     if (esVinculacion && proveedorId.HasValue)
                     {

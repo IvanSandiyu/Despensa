@@ -60,5 +60,17 @@ public sealed class CrearProductoValidator : AbstractValidator<CrearProductoComm
         RuleFor(x => x.CodigoProveedor)
             .MaximumLength(Producto.CodigoProveedorMaxLength)
                 .WithMessage($"El código de proveedor no puede superar los {Producto.CodigoProveedorMaxLength} caracteres.");
+
+        RuleFor(x => x.UnidadesPorCaja!.Value)
+            .InclusiveBetween(1, Producto.UnidadesPorCajaMaximas)
+                .WithMessage($"Las unidades por caja deben estar entre 1 y {Producto.UnidadesPorCajaMaximas:N0}.")
+            .When(x => x.UnidadesPorCaja.HasValue);
+
+        RuleFor(x => x.GananciaPorcentaje!.Value)
+            .InclusiveBetween(0, Producto.GananciaPorcentajeMaxima)
+                .WithMessage($"El porcentaje de ganancia debe estar entre 0 y {Producto.GananciaPorcentajeMaxima:N0}.")
+            .Must(ganancia => decimal.Round(ganancia, 2) == ganancia)
+                .WithMessage("El porcentaje de ganancia no puede tener más de 2 decimales.")
+            .When(x => x.GananciaPorcentaje.HasValue);
     }
 }

@@ -69,7 +69,9 @@ public sealed class ActualizarProductoHandler
             command.StockMinimo,
             command.PrecioCosto,
             command.ProveedorId,
-            command.CodigoProveedor);
+            command.CodigoProveedor,
+            command.UnidadesPorCaja,
+            command.GananciaPorcentaje);
 
         await _unitOfWork.SaveChangesAsync(cancellationToken);
 

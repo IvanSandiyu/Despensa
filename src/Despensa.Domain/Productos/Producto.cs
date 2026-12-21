@@ -11,6 +11,8 @@ public sealed class Producto
     public const int CodigoProveedorMaxLength = 40;
     public const decimal PrecioMaximo = 99_999_999.99m;
     public const decimal CantidadMaxima = 999_999_999.999m;
+    public const int UnidadesPorCajaMaximas = 100_000;
+    public const decimal GananciaPorcentajeMaxima = 10_000m;
 
     public Guid Id { get; private set; }
     public string Nombre { get; private set; } = string.Empty;
@@ -19,6 +21,8 @@ public sealed class Producto
     public Proveedor? Proveedor { get; private set; }
     public decimal? PrecioCosto { get; private set; }
     public string? CodigoProveedor { get; private set; }
+    public int? UnidadesPorCaja { get; private set; }
+    public decimal? GananciaPorcentaje { get; private set; }
     public string Categoria { get; private set; } = string.Empty;
     public decimal PrecioVenta { get; private set; }
     public TipoVenta TipoVenta { get; private set; }
@@ -42,7 +46,9 @@ public sealed class Producto
         decimal stockMinimo,
         decimal? precioCosto = null,
         Guid? proveedorId = null,
-        string? codigoProveedor = null)
+        string? codigoProveedor = null,
+        int? unidadesPorCaja = null,
+        decimal? gananciaPorcentaje = null)
     {
         var ahora = DateTime.UtcNow;
 
@@ -56,6 +62,8 @@ public sealed class Producto
 
         producto.DefinirDatos(nombre, codigoBarras, categoria, precioVenta, tipoVenta, stockMinimo);
         producto.DefinirProveedorYPrecioCosto(precioCosto, proveedorId, codigoProveedor);
+        producto.DefinirUnidadesPorCaja(unidadesPorCaja);
+        producto.DefinirGananciaPorcentaje(gananciaPorcentaje);
         producto.StockActual = ValidarCantidad(stockInicial, "El stock inicial");
 
         return producto;
@@ -74,10 +82,14 @@ public sealed class Producto
         decimal stockMinimo,
         decimal? precioCosto = null,
         Guid? proveedorId = null,
-        string? codigoProveedor = null)
+        string? codigoProveedor = null,
+        int? unidadesPorCaja = null,
+        decimal? gananciaPorcentaje = null)
     {
         DefinirDatos(nombre, codigoBarras, categoria, precioVenta, tipoVenta, stockMinimo);
         DefinirProveedorYPrecioCosto(precioCosto, proveedorId, codigoProveedor);
+        DefinirUnidadesPorCaja(unidadesPorCaja);
+        DefinirGananciaPorcentaje(gananciaPorcentaje);
         FechaActualizacionUtc = DateTime.UtcNow;
     }
 
@@ -123,6 +135,116 @@ public sealed class Producto
         PrecioCosto = precioCosto;
         ProveedorId = proveedorId;
         CodigoProveedor = codigoNormalizado;
+    }
+
+    private void DefinirUnidadesPorCaja(int? unidadesPorCaja)
+    {
+        if (unidadesPorCaja.HasValue && TipoVenta != TipoVenta.Unidad)
+        {
+            throw new BusinessRuleException(
+                "producto_unidades_por_caja_invalido",
+                "Las unidades por caja solo aplican a productos que se venden por unidad.");
+        }
+
+        if (unidadesPorCaja.HasValue &&
+            (unidadesPorCaja.Value <= 0 || unidadesPorCaja.Value > UnidadesPorCajaMaximas))
+        {
+            throw new BusinessRuleException(
+                "producto_unidades_por_caja_invalido",
+                $"Las unidades por caja deben estar entre 1 y {UnidadesPorCajaMaximas:N0}.");
+        }
+
+        UnidadesPorCaja = unidadesPorCaja;
+    }
+
+    private void DefinirGananciaPorcentaje(decimal? gananciaPorcentaje)
+    {
+        if (gananciaPorcentaje.HasValue)
+        {
+            if (gananciaPorcentaje.Value < 0 || gananciaPorcentaje.Value > GananciaPorcentajeMaxima)
+            {
+                throw new BusinessRuleException(
+                    "producto_ganancia_invalida",
+                    $"El porcentaje de ganancia debe estar entre 0 y {GananciaPorcentajeMaxima:N0}.");
+            }
+
+            if (decimal.Round(gananciaPorcentaje.Value, 2) != gananciaPorcentaje.Value)
+            {
+                throw new BusinessRuleException(
+                    "producto_ganancia_invalida",
+                    "El porcentaje de ganancia no puede tener más de 2 decimales.");
+            }
+        }
+
+        GananciaPorcentaje = gananciaPorcentaje;
+    }
+
+    /// <summary>
+    /// Margen actual del producto. Si no se guardó un porcentaje explícito, se deduce
+    /// del precio de costo y del precio de venta.
+    /// </summary>
+    public decimal? CalcularMargen()
+    {
+        if (GananciaPorcentaje.HasValue)
+        {
+            return GananciaPorcentaje;
+        }
+
+        if (PrecioCosto is null or <= 0)
+        {
+            return null;
+        }
+
+        return Math.Round(
+            (PrecioVenta - PrecioCosto.Value) / PrecioCosto.Value * 100m,
+            2,
+            MidpointRounding.AwayFromZero);
+    }
+
+    /// <summary>
+    /// Actualiza el costo unitario y, si se conoce el margen, el precio de venta al público.
+    /// Se usa al registrar compras por caja, donde el costo real es el precio de la caja
+    /// dividido por las unidades que trae.
+    /// </summary>
+    public void ActualizarPreciosPorCompra(decimal costoUnitario, decimal? gananciaPorcentaje)
+    {
+        if (costoUnitario < 0 || costoUnitario > PrecioMaximo)
+        {
+            throw new BusinessRuleException(
+                "producto_precio_costo_invalido",
+                "El costo unitario calculado está fuera del rango permitido.");
+        }
+
+        var costo = Math.Round(costoUnitario, 2, MidpointRounding.AwayFromZero);
+        PrecioCosto = costo;
+
+        if (gananciaPorcentaje.HasValue)
+        {
+            DefinirGananciaPorcentaje(gananciaPorcentaje);
+
+            var precio = Math.Round(
+                costo * (1 + gananciaPorcentaje.Value / 100m),
+                2,
+                MidpointRounding.AwayFromZero);
+
+            if (precio <= 0)
+            {
+                throw new BusinessRuleException(
+                    "producto_precio_invalido",
+                    "El precio de venta calculado debe ser mayor a cero.");
+            }
+
+            if (precio > PrecioMaximo)
+            {
+                throw new BusinessRuleException(
+                    "producto_precio_invalido",
+                    $"El precio de venta calculado no puede superar los {PrecioMaximo:N2}.");
+            }
+
+            PrecioVenta = precio;
+        }
+
+        FechaActualizacionUtc = DateTime.UtcNow;
     }
 
     public void Activar()

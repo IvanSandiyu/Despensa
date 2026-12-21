@@ -9,6 +9,9 @@ public sealed record CompraLineaResponse(
     TipoVenta TipoVenta,
     decimal PrecioUnitario,
     decimal Cantidad,
+    bool EsCaja,
+    int? UnidadesPorCaja,
+    decimal CantidadEnUnidades,
     decimal Subtotal);
 
 public sealed record CompraResponse(
@@ -46,6 +49,9 @@ public sealed record CompraResponse(
                     linea.TipoVenta,
                     linea.PrecioUnitario,
                     linea.Cantidad,
+                    linea.EsCaja,
+                    linea.UnidadesPorCaja,
+                    linea.CantidadEnUnidades,
                     linea.Subtotal))
                 .ToList());
     }

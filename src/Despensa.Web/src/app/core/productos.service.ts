@@ -11,6 +11,8 @@ export interface ProductoApi {
   proveedor: string | null;
   precioCosto: number | null;
   codigoProveedor: string | null;
+  unidadesPorCaja: number | null;
+  gananciaPorcentaje: number | null;
   categoria: string;
   precio: number;
   tipoVenta: TipoVenta;
@@ -31,6 +33,8 @@ export interface ProductoPayload {
   precioCosto: number | null;
   proveedorId: string | null;
   codigoProveedor: string | null;
+  unidadesPorCaja: number | null;
+  gananciaPorcentaje: number | null;
 }
 
 export interface CrearProductoPayload extends ProductoPayload {

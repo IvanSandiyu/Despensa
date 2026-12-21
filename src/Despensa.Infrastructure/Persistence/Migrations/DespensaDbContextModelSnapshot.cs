@@ -117,6 +117,9 @@ namespace Despensa.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("CompraId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<bool>("EsCaja")
+                        .HasColumnType("bit");
+
                     b.Property<string>("NombreProducto")
                         .IsRequired()
                         .HasMaxLength(120)
@@ -132,6 +135,9 @@ namespace Despensa.Infrastructure.Persistence.Migrations
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<int>("TipoVenta")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("UnidadesPorCaja")
                         .HasColumnType("int");
 
                     b.HasKey("Id");
@@ -240,6 +246,9 @@ namespace Despensa.Infrastructure.Persistence.Migrations
                     b.Property<DateTime>("FechaCreacionUtc")
                         .HasColumnType("datetime2");
 
+                    b.Property<decimal?>("GananciaPorcentaje")
+                        .HasColumnType("decimal(18,2)");
+
                     b.Property<string>("Nombre")
                         .IsRequired()
                         .HasMaxLength(120)
@@ -261,6 +270,9 @@ namespace Despensa.Infrastructure.Persistence.Migrations
                         .HasColumnType("decimal(18,3)");
 
                     b.Property<int>("TipoVenta")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("UnidadesPorCaja")
                         .HasColumnType("int");
 
                     b.HasKey("Id");

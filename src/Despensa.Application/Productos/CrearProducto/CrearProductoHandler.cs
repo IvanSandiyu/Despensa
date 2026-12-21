@@ -56,7 +56,9 @@ public sealed class CrearProductoHandler
             command.StockMinimo,
             command.PrecioCosto,
             command.ProveedorId,
-            command.CodigoProveedor);
+            command.CodigoProveedor,
+            command.UnidadesPorCaja,
+            command.GananciaPorcentaje);
 
         if (producto.CodigoBarras is not null &&
             await _productoRepository.ExisteCodigoBarrasAsync(producto.CodigoBarras, null, cancellationToken))

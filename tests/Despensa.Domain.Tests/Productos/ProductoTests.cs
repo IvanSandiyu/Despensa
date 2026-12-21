@@ -354,6 +354,136 @@ public class ProductoTests
     }
 
     [Fact]
+    public void Crear_ConUnidadesPorCaja_GuardaElValor()
+    {
+        var producto = Producto.Crear(
+            "Alfajor triple",
+            null,
+            "Almacén",
+            1000m,
+            TipoVenta.Unidad,
+            0m,
+            3m,
+            unidadesPorCaja: 24);
+
+        Assert.Equal(24, producto.UnidadesPorCaja);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    [InlineData(100001)]
+    public void Crear_UnidadesPorCajaInvalidas_LanzaExcepcionDeNegocio(int unidadesPorCaja)
+    {
+        AssertBusinessRule(
+            () => Producto.Crear(
+                "Alfajor triple",
+                null,
+                "Almacén",
+                1000m,
+                TipoVenta.Unidad,
+                0m,
+                3m,
+                unidadesPorCaja: unidadesPorCaja),
+            "producto_unidades_por_caja_invalido");
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(10001)]
+    [InlineData(10.123)]
+    public void Crear_GananciaPorcentajeInvalida_LanzaExcepcionDeNegocio(decimal ganancia)
+    {
+        AssertBusinessRule(
+            () => Producto.Crear(
+                "Alfajor triple",
+                null,
+                "Almacén",
+                1000m,
+                TipoVenta.Unidad,
+                0m,
+                3m,
+                gananciaPorcentaje: ganancia),
+            "producto_ganancia_invalida");
+    }
+
+    [Fact]
+    public void Crear_ConGananciaPorcentaje_GuardaElValor()
+    {
+        var producto = Producto.Crear(
+            "Alfajor triple",
+            null,
+            "Almacén",
+            1000m,
+            TipoVenta.Unidad,
+            0m,
+            3m,
+            gananciaPorcentaje: 30m);
+
+        Assert.Equal(30m, producto.GananciaPorcentaje);
+        Assert.Equal(30m, producto.CalcularMargen());
+    }
+
+    [Fact]
+    public void CalcularMargen_SinGananciaGuardada_SeDeduceDeCostoYPrecio()
+    {
+        var producto = Producto.Crear(
+            "Alfajor triple",
+            null,
+            "Almacén",
+            1300m,
+            TipoVenta.Unidad,
+            0m,
+            3m,
+            precioCosto: 1000m);
+
+        Assert.Null(producto.GananciaPorcentaje);
+        Assert.Equal(30m, producto.CalcularMargen());
+    }
+
+    [Fact]
+    public void ActualizarPreciosPorCompra_ConMargen_CalculaPrecioPublicoPorUnidad()
+    {
+        var producto = Producto.Crear(
+            "Alfajor triple",
+            null,
+            "Almacén",
+            1000m,
+            TipoVenta.Unidad,
+            0m,
+            3m,
+            precioCosto: 500m,
+            unidadesPorCaja: 24,
+            gananciaPorcentaje: 30m);
+
+        // Caja de 24 a $1200: costo unitario $50, precio público $65.
+        producto.ActualizarPreciosPorCompra(1200m / 24m, producto.CalcularMargen());
+
+        Assert.Equal(50m, producto.PrecioCosto);
+        Assert.Equal(65m, producto.PrecioVenta);
+        Assert.Equal(30m, producto.GananciaPorcentaje);
+    }
+
+    [Fact]
+    public void ActualizarPreciosPorCompra_SinMargen_SoloActualizaCosto()
+    {
+        var producto = Producto.Crear(
+            "Alfajor triple",
+            null,
+            "Almacén",
+            1000m,
+            TipoVenta.Unidad,
+            0m,
+            3m);
+
+        producto.ActualizarPreciosPorCompra(50m, null);
+
+        Assert.Equal(50m, producto.PrecioCosto);
+        Assert.Equal(1000m, producto.PrecioVenta);
+        Assert.Null(producto.GananciaPorcentaje);
+    }
+
+    [Fact]
     public void Actualizar_ProveedorCostoYCodigo_SeAsignanYSePuedenLimpiar()
     {
         var producto = CrearValido();

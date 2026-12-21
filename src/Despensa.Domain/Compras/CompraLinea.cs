@@ -14,19 +14,42 @@ public sealed class CompraLinea
     public TipoVenta TipoVenta { get; private set; }
     public decimal PrecioUnitario { get; private set; }
     public decimal Cantidad { get; private set; }
+    public bool EsCaja { get; private set; }
+    public int? UnidadesPorCaja { get; private set; }
     public decimal Subtotal { get; private set; }
+
+    public decimal CantidadEnUnidades =>
+        EsCaja && UnidadesPorCaja.HasValue ? Cantidad * UnidadesPorCaja.Value : Cantidad;
 
     private CompraLinea()
     {
     }
 
-    internal static CompraLinea Crear(Producto producto, decimal cantidad, decimal precioUnitario)
+    internal static CompraLinea Crear(
+        Producto producto,
+        decimal cantidad,
+        decimal precioUnitario,
+        bool esCaja = false)
     {
         if (producto is null)
         {
             throw new BusinessRuleException(
                 "compra_producto_no_encontrado",
                 "Uno de los productos de la compra no existe.");
+        }
+
+        if (esCaja && producto.TipoVenta != TipoVenta.Unidad)
+        {
+            throw new BusinessRuleException(
+                "compra_caja_requiere_unidad",
+                $"El producto '{producto.Nombre}' se vende por peso: no se puede comprar por caja.");
+        }
+
+        if (esCaja && !producto.UnidadesPorCaja.HasValue)
+        {
+            throw new BusinessRuleException(
+                "compra_producto_sin_unidades_por_caja",
+                $"El producto '{producto.Nombre}' no tiene configuradas las unidades por caja.");
         }
 
         if (cantidad <= 0)
@@ -50,7 +73,14 @@ public sealed class CompraLinea
                 "La cantidad comprada no puede tener más de 3 decimales.");
         }
 
-        if (producto.TipoVenta == TipoVenta.Unidad && decimal.Truncate(cantidad) != cantidad)
+        if (esCaja && decimal.Truncate(cantidad) != cantidad)
+        {
+            throw new BusinessRuleException(
+                "compra_cantidad_invalida",
+                "La cantidad de cajas debe ser un número entero.");
+        }
+
+        if (!esCaja && producto.TipoVenta == TipoVenta.Unidad && decimal.Truncate(cantidad) != cantidad)
         {
             throw new BusinessRuleException(
                 "compra_cantidad_invalida",
@@ -86,6 +116,8 @@ public sealed class CompraLinea
             TipoVenta = producto.TipoVenta,
             PrecioUnitario = precioUnitario,
             Cantidad = cantidad,
+            EsCaja = esCaja,
+            UnidadesPorCaja = esCaja ? producto.UnidadesPorCaja : null,
             Subtotal = Math.Round(precioUnitario * cantidad, 2, MidpointRounding.AwayFromZero)
         };
     }

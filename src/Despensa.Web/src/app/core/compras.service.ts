@@ -10,6 +10,9 @@ export interface CompraLineaApi {
   tipoVenta: TipoVenta;
   precioUnitario: number;
   cantidad: number;
+  esCaja: boolean;
+  unidadesPorCaja: number | null;
+  cantidadEnUnidades: number;
   subtotal: number;
 }
 
@@ -32,6 +35,7 @@ export interface CrearCompraLineaPayload {
   productoId: string;
   cantidad: number;
   precioUnitario: number;
+  esCaja: boolean;
 }
 
 export interface CrearCompraPayload {

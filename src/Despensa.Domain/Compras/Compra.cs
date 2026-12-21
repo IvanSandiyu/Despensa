@@ -23,10 +23,29 @@ public sealed class Compra
     {
     }
 
+    public sealed record Item(
+        Producto Producto,
+        decimal Cantidad,
+        decimal PrecioUnitario,
+        bool EsCaja = false);
+
     public static Compra Crear(
         Guid proveedorId,
         string? comprobante,
         IReadOnlyList<(Producto Producto, decimal Cantidad, decimal PrecioUnitario)> items,
+        DateTime? fechaUtc = null)
+    {
+        var itemsConCaja = items is null
+            ? new List<Item>()
+            : items.Select(item => new Item(item.Producto, item.Cantidad, item.PrecioUnitario)).ToList();
+
+        return Crear(proveedorId, comprobante, itemsConCaja, fechaUtc);
+    }
+
+    public static Compra Crear(
+        Guid proveedorId,
+        string? comprobante,
+        IReadOnlyList<Item> items,
         DateTime? fechaUtc = null)
     {
         if (proveedorId == Guid.Empty)
@@ -75,7 +94,11 @@ public sealed class Compra
                     $"El producto '{item.Producto.Nombre}' está repetido en la compra. Unificá la cantidad en una sola línea.");
             }
 
-            lineas.Add(CompraLinea.Crear(item.Producto, item.Cantidad, item.PrecioUnitario));
+            lineas.Add(CompraLinea.Crear(
+                item.Producto,
+                item.Cantidad,
+                item.PrecioUnitario,
+                item.EsCaja));
         }
 
         var total = lineas.Sum(linea => linea.Subtotal);
@@ -94,7 +117,7 @@ public sealed class Compra
             Comprobante = comprobanteNormalizado,
             Estado = EstadoCompra.Pendiente,
             Total = total,
-            CantidadItems = lineas.Sum(linea => linea.Cantidad)
+            CantidadItems = lineas.Sum(linea => linea.CantidadEnUnidades)
         };
 
         foreach (var linea in lineas)

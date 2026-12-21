@@ -163,6 +163,105 @@ public class CompraTests
     }
 
     [Fact]
+    public void Crear_CompraPorCaja_CalculaUnidadesYTotalPorCaja()
+    {
+        var alfajor = Producto.Crear(
+            "Alfajor triple",
+            null,
+            "Almacén",
+            1000m,
+            TipoVenta.Unidad,
+            0m,
+            0m,
+            unidadesPorCaja: 24);
+
+        var compra = Compra.Crear(
+            Guid.NewGuid(),
+            null,
+            new[] { new Compra.Item(alfajor, 2m, 12000m, EsCaja: true) });
+
+        var linea = Assert.Single(compra.Lineas);
+        Assert.True(linea.EsCaja);
+        Assert.Equal(24, linea.UnidadesPorCaja);
+        Assert.Equal(2m, linea.Cantidad);
+        Assert.Equal(48m, linea.CantidadEnUnidades);
+        Assert.Equal(48m, compra.CantidadItems);
+        Assert.Equal(24000m, compra.Total);
+    }
+
+    [Fact]
+    public void Crear_ProductoConCajaSinMarcarCaja_SeRegistraComoUnidadesSueltas()
+    {
+        var alfajor = Producto.Crear(
+            "Alfajor triple",
+            null,
+            "Almacén",
+            1000m,
+            TipoVenta.Unidad,
+            0m,
+            0m,
+            unidadesPorCaja: 24);
+
+        var compra = Compra.Crear(
+            Guid.NewGuid(),
+            null,
+            new[] { new Compra.Item(alfajor, 3m, 1000m) });
+
+        var linea = Assert.Single(compra.Lineas);
+        Assert.False(linea.EsCaja);
+        Assert.Null(linea.UnidadesPorCaja);
+        Assert.Equal(3m, linea.CantidadEnUnidades);
+        Assert.Equal(3m, compra.CantidadItems);
+    }
+
+    [Fact]
+    public void Crear_ProductoPorPesoMarcadoComoCaja_LanzaExcepcionDeNegocio()
+    {
+        var queso = CrearProducto("Queso cremoso", 8900m, TipoVenta.Peso, 3m);
+
+        AssertBusinessRule(
+            () => Compra.Crear(
+                Guid.NewGuid(),
+                null,
+                new[] { new Compra.Item(queso, 1m, 100m, EsCaja: true) }),
+            "compra_caja_requiere_unidad");
+    }
+
+    [Fact]
+    public void Crear_ProductoSinCajaMarcadoComoCaja_LanzaExcepcionDeNegocio()
+    {
+        var producto = CrearProducto();
+
+        AssertBusinessRule(
+            () => Compra.Crear(
+                Guid.NewGuid(),
+                null,
+                new[] { new Compra.Item(producto, 1m, 100m, EsCaja: true) }),
+            "compra_producto_sin_unidades_por_caja");
+    }
+
+    [Fact]
+    public void Crear_CantidadDeCajasFraccionaria_LanzaExcepcionDeNegocio()
+    {
+        var alfajor = Producto.Crear(
+            "Alfajor triple",
+            null,
+            "Almacén",
+            1000m,
+            TipoVenta.Unidad,
+            0m,
+            0m,
+            unidadesPorCaja: 24);
+
+        AssertBusinessRule(
+            () => Compra.Crear(
+                Guid.NewGuid(),
+                null,
+                new[] { new Compra.Item(alfajor, 1.5m, 12000m, EsCaja: true) }),
+            "compra_cantidad_invalida");
+    }
+
+    [Fact]
     public void Recibir_CambiaEstadoYGuardaFecha()
     {
         var producto = CrearProducto();

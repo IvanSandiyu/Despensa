@@ -24,6 +24,7 @@ interface FormularioProducto {
   proveedorId: string;
   precioCosto: number | null;
   codigoProveedor: string;
+  unidadesPorCaja: number | null;
   gananciaPorcentaje: number | null;
 }
 
@@ -121,12 +122,24 @@ export class ProductosComponent implements OnInit {
       costo === undefined ||
       (!Number.isNaN(Number(costo)) && Number(costo) >= 0);
 
+    const unidades = this.formulario.unidadesPorCaja;
+    const unidadesValidas =
+      unidades === null ||
+      unidades === undefined ||
+      (Number.isInteger(Number(unidades)) && Number(unidades) > 0);
+
+    const ganancia = this.formulario.gananciaPorcentaje;
+    const gananciaValida =
+      ganancia === null || ganancia === undefined || Number(ganancia) >= 0;
+
     return (
       this.formulario.nombre.trim().length > 1 &&
       (this.formulario.precio ?? 0) > 0 &&
       (this.formulario.stock ?? 0) >= 0 &&
       (this.formulario.stockMinimo ?? 0) >= 0 &&
-      costoValido
+      costoValido &&
+      unidadesValidas &&
+      gananciaValida
     );
   }
 
@@ -158,6 +171,12 @@ export class ProductosComponent implements OnInit {
     }
 
     return '';
+  }
+
+  alCambiarTipoVenta(): void {
+    if (this.formulario.tipoVenta !== 'Unidad') {
+      this.formulario.unidadesPorCaja = null;
+    }
   }
 
   alCambiarPrecioCosto(): void {
@@ -349,12 +368,14 @@ export class ProductosComponent implements OnInit {
       proveedorId: producto.proveedorId ?? '',
       precioCosto: producto.precioCosto,
       codigoProveedor: producto.codigoProveedor ?? '',
+      unidadesPorCaja: producto.unidadesPorCaja,
       gananciaPorcentaje:
-        producto.precioCosto !== null && producto.precioCosto > 0
+        producto.gananciaPorcentaje ??
+        (producto.precioCosto !== null && producto.precioCosto > 0
           ? this.redondearPorcentaje(
               ((producto.precio - producto.precioCosto) / producto.precioCosto) * 100
             )
-          : null
+          : null)
     };
     this.errorFormulario = '';
     this.modalAbierto = true;
@@ -381,6 +402,8 @@ export class ProductosComponent implements OnInit {
         ? null
         : Number(this.formulario.precioCosto);
 
+    const ganancia = this.numeroONulo(this.formulario.gananciaPorcentaje);
+
     const payload: ProductoPayload = {
       nombre: this.formulario.nombre.trim(),
       codigoBarras: this.formulario.codigoBarras.trim() || null,
@@ -390,7 +413,9 @@ export class ProductosComponent implements OnInit {
       stockMinimo: Number(this.formulario.stockMinimo ?? 0),
       precioCosto: Number.isNaN(precioCosto) ? null : precioCosto,
       proveedorId: this.formulario.proveedorId || null,
-      codigoProveedor: this.formulario.codigoProveedor.trim() || null
+      codigoProveedor: this.formulario.codigoProveedor.trim() || null,
+      unidadesPorCaja: this.numeroONulo(this.formulario.unidadesPorCaja),
+      gananciaPorcentaje: ganancia === null ? null : this.redondearPorcentaje(ganancia)
     };
 
     try {
@@ -448,6 +473,7 @@ export class ProductosComponent implements OnInit {
       proveedorId: '',
       precioCosto: null,
       codigoProveedor: '',
+      unidadesPorCaja: null,
       gananciaPorcentaje: null
     };
   }

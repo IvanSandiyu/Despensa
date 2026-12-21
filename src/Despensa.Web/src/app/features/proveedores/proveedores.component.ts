@@ -23,6 +23,7 @@ interface LineaCompraFormulario {
   productoId: string | null;
   cantidad: number | null;
   precioUnitario: number | null;
+  esCaja: boolean;
 }
 
 interface FormularioCompra {
@@ -154,6 +155,58 @@ export class ProveedoresComponent implements OnInit {
 
   productoEsPeso(productoId: string | null): boolean {
     return this.productos.find((producto) => producto.id === productoId)?.tipoVenta === 'Peso';
+  }
+
+  unidadesPorCaja(productoId: string | null): number | null {
+    const producto = this.productos.find((item) => item.id === productoId);
+    if (!producto || producto.tipoVenta !== 'Unidad') {
+      return null;
+    }
+    return producto.unidadesPorCaja;
+  }
+
+  margenProducto(productoId: string | null): number | null {
+    const producto = this.productos.find((item) => item.id === productoId);
+    if (!producto) {
+      return null;
+    }
+
+    if (producto.gananciaPorcentaje !== null) {
+      return producto.gananciaPorcentaje;
+    }
+
+    if (producto.precioCosto !== null && producto.precioCosto > 0) {
+      return this.redondear(
+        ((producto.precio - producto.precioCosto) / producto.precioCosto) * 100,
+        2
+      );
+    }
+
+    return null;
+  }
+
+  costoUnitarioLinea(linea: LineaCompraFormulario): number | null {
+    if (!linea.esCaja) {
+      return null;
+    }
+
+    const unidades = this.unidadesPorCaja(linea.productoId);
+    const precio = Number(linea.precioUnitario);
+    if (unidades === null || !Number.isFinite(precio) || precio <= 0) {
+      return null;
+    }
+
+    return this.redondear(precio / unidades, 2);
+  }
+
+  precioPublicoSugerido(linea: LineaCompraFormulario): number | null {
+    const costo = this.costoUnitarioLinea(linea);
+    const margen = this.margenProducto(linea.productoId);
+    if (costo === null || margen === null) {
+      return null;
+    }
+
+    return this.redondear(costo * (1 + margen / 100), 2);
   }
 
   subtotalLinea(linea: LineaCompraFormulario): number {
@@ -345,9 +398,50 @@ export class ProveedoresComponent implements OnInit {
   cambiarProductoLinea(linea: LineaCompraFormulario, productoId: string | null): void {
     linea.productoId = productoId;
     const producto = this.productos.find((item) => item.id === productoId);
+    const unidades = this.unidadesPorCaja(productoId);
+    linea.esCaja = unidades !== null;
+
     if (producto) {
-      linea.precioUnitario = producto.precio;
+      linea.precioUnitario =
+        unidades !== null
+          ? this.redondear((producto.precioCosto ?? producto.precio) * unidades, 2)
+          : producto.precio;
     }
+  }
+
+  alCambiarEsCaja(linea: LineaCompraFormulario, esCaja: boolean): void {
+    linea.esCaja = esCaja;
+    const producto = this.productos.find((item) => item.id === linea.productoId);
+    const unidades = this.unidadesPorCaja(linea.productoId);
+
+    if (!producto || unidades === null) {
+      linea.esCaja = false;
+      return;
+    }
+
+    const cantidad = Number(linea.cantidad);
+    const precio = Number(linea.precioUnitario);
+
+    if (linea.esCaja) {
+      if (Number.isFinite(cantidad) && cantidad > 0) {
+        linea.cantidad = cantidad % unidades === 0 ? cantidad / unidades : null;
+      }
+
+      linea.precioUnitario =
+        Number.isFinite(precio) && precio > 0
+          ? this.redondear(precio * unidades, 2)
+          : this.redondear((producto.precioCosto ?? producto.precio) * unidades, 2);
+      return;
+    }
+
+    if (Number.isFinite(cantidad) && cantidad > 0) {
+      linea.cantidad = this.redondear(cantidad * unidades, 3);
+    }
+
+    linea.precioUnitario =
+      Number.isFinite(precio) && precio > 0
+        ? this.redondear(precio / unidades, 2)
+        : producto.precio;
   }
 
   async guardarCompra(): Promise<void> {
@@ -361,7 +455,8 @@ export class ProveedoresComponent implements OnInit {
     const lineas: CrearCompraLineaPayload[] = this.formularioCompra.lineas.map((linea) => ({
       productoId: linea.productoId!,
       cantidad: Number(linea.cantidad),
-      precioUnitario: Number(linea.precioUnitario)
+      precioUnitario: Number(linea.precioUnitario),
+      esCaja: linea.esCaja
     }));
 
     try {
@@ -375,8 +470,10 @@ export class ProveedoresComponent implements OnInit {
       this.modalCompra = false;
       this.pestana = 'compras';
 
+      // Las compras por caja actualizan costo y precio público, aunque queden pendientes.
+      await this.refrescarProductos();
+
       if (compra.estado === 'Recibida') {
-        await this.refrescarProductos();
         this.mostrarToast(
           `Compra ${compra.numeroInterno} recibida: se ingresó el stock al inventario.`
         );
@@ -443,6 +540,11 @@ export class ProveedoresComponent implements OnInit {
       return false;
     }
 
+    if (linea.esCaja) {
+      const unidades = this.unidadesPorCaja(linea.productoId);
+      return unidades !== null && Number.isInteger(cantidad);
+    }
+
     if (producto.tipoVenta === 'Unidad' && !Number.isInteger(cantidad)) {
       return false;
     }
@@ -455,7 +557,7 @@ export class ProveedoresComponent implements OnInit {
   }
 
   private lineaVacia(): LineaCompraFormulario {
-    return { productoId: null, cantidad: null, precioUnitario: null };
+    return { productoId: null, cantidad: null, precioUnitario: null, esCaja: false };
   }
 
   private compraVacia(): FormularioCompra {

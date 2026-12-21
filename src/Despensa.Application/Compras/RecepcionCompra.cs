@@ -31,7 +31,7 @@ internal static class RecepcionCompra
 
         foreach (var linea in compra.Lineas)
         {
-            productosPorId[linea.ProductoId].ReponerStock(linea.Cantidad);
+            productosPorId[linea.ProductoId].ReponerStock(linea.CantidadEnUnidades);
         }
 
         foreach (var linea in compra.Lineas)
@@ -40,7 +40,7 @@ internal static class RecepcionCompra
                 MovimientoStock.Crear(
                     linea.ProductoId,
                     TipoMovimientoStock.Entrada,
-                    linea.Cantidad,
+                    linea.CantidadEnUnidades,
                     "Recepción de compra",
                     fechaUtc: fecha,
                     compraId: compra.Id),

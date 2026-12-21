@@ -60,6 +60,11 @@ public sealed class CrearCompraValidator : AbstractValidator<CrearCompraCommand>
                         {
                             context.AddFailure("La cantidad comprada no puede tener más de 3 decimales.");
                         }
+
+                        if (linea.EsCaja && decimal.Truncate(linea.Cantidad) != linea.Cantidad)
+                        {
+                            context.AddFailure("La cantidad de cajas debe ser un número entero.");
+                        }
                     }
 
                     if (linea.PrecioUnitario <= 0)

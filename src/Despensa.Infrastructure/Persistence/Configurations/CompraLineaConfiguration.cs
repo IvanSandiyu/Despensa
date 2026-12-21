@@ -17,6 +17,8 @@ public sealed class CompraLineaConfiguration : IEntityTypeConfiguration<CompraLi
         builder.Property(x => x.TipoVenta).HasConversion<int>().IsRequired();
         builder.Property(x => x.PrecioUnitario).HasColumnType("decimal(18,2)").IsRequired();
         builder.Property(x => x.Cantidad).HasColumnType("decimal(18,3)").IsRequired();
+        builder.Property(x => x.EsCaja).IsRequired();
+        builder.Property(x => x.UnidadesPorCaja);
         builder.Property(x => x.Subtotal).HasColumnType("decimal(18,2)").IsRequired();
 
         builder.HasOne<Producto>()

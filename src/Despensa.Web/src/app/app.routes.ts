@@ -16,42 +16,42 @@ export const routes: Routes = [
     children: [
       {
         path: '',
-        title: 'Panel · Despensa',
+        title: 'Panel · Despensa Teo',
         data: { kicker: 'General', title: 'Panel' },
         loadComponent: () =>
           import('./features/panel/panel.component').then((m) => m.PanelComponent)
       },
       {
         path: 'productos',
-        title: 'Productos · Despensa',
+        title: 'Productos · Despensa Teo',
         data: { kicker: 'Catálogo', title: 'Productos' },
         loadComponent: () =>
           import('./features/productos/productos.component').then((m) => m.ProductosComponent)
       },
       {
         path: 'ventas',
-        title: 'Ventas y caja · Despensa',
+        title: 'Ventas y caja · Despensa Teo',
         data: { kicker: 'Operación', title: 'Ventas y caja' },
         loadComponent: () =>
           import('./features/ventas/ventas.component').then((m) => m.VentasComponent)
       },
       {
         path: 'stock',
-        title: 'Stock · Despensa',
+        title: 'Stock · Despensa Teo',
         data: { kicker: 'Inventario', title: 'Stock' },
         loadComponent: () =>
           import('./features/stock/stock.component').then((m) => m.StockComponent)
       },
       {
         path: 'fiado',
-        title: 'Fiado · Despensa',
+        title: 'Fiado · Despensa Teo',
         data: { kicker: 'Cuentas corrientes', title: 'Fiado' },
         loadComponent: () =>
           import('./features/fiado/fiado.component').then((m) => m.FiadoComponent)
       },
       {
         path: 'proveedores',
-        title: 'Proveedores y compras · Despensa',
+        title: 'Proveedores y compras · Despensa Teo',
         data: { kicker: 'Abastecimiento', title: 'Proveedores y compras' },
         loadComponent: () =>
           import('./features/proveedores/proveedores.component').then(
@@ -60,7 +60,7 @@ export const routes: Routes = [
       },
       {
         path: 'facturacion',
-        title: 'Facturación electrónica · Despensa',
+        title: 'Facturación electrónica · Despensa Teo',
         data: { kicker: 'ARCA', title: 'Facturación electrónica' },
         loadComponent: () =>
           import('./features/facturacion/facturacion.component').then(
