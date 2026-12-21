@@ -1,5 +1,6 @@
 using Despensa.Application.Common.Interfaces;
 using Despensa.Domain.Common;
+using Despensa.Domain.Proveedores;
 using FluentValidation;
 
 namespace Despensa.Application.Productos.ActualizarProducto;
@@ -7,15 +8,18 @@ namespace Despensa.Application.Productos.ActualizarProducto;
 public sealed class ActualizarProductoHandler
 {
     private readonly IProductoRepository _productoRepository;
+    private readonly IProveedorRepository _proveedorRepository;
     private readonly IUnitOfWork _unitOfWork;
     private readonly IValidator<ActualizarProductoCommand> _validator;
 
     public ActualizarProductoHandler(
         IProductoRepository productoRepository,
+        IProveedorRepository proveedorRepository,
         IUnitOfWork unitOfWork,
         IValidator<ActualizarProductoCommand> validator)
     {
         _productoRepository = productoRepository;
+        _proveedorRepository = proveedorRepository;
         _unitOfWork = unitOfWork;
         _validator = validator;
     }
@@ -44,16 +48,31 @@ public sealed class ActualizarProductoHandler
                 $"Ya existe otro producto con el código de barras '{codigoNormalizado}'.");
         }
 
+        Proveedor? proveedor = null;
+        if (command.ProveedorId.HasValue)
+        {
+            proveedor = await _proveedorRepository.ObtenerPorIdAsync(command.ProveedorId.Value, cancellationToken);
+            if (proveedor is null)
+            {
+                throw new BusinessRuleException(
+                    "producto_proveedor_invalido",
+                    "El proveedor seleccionado no existe.");
+            }
+        }
+
         producto.Actualizar(
             command.Nombre,
             codigoNormalizado,
             command.Categoria,
             command.Precio,
             command.TipoVenta,
-            command.StockMinimo);
+            command.StockMinimo,
+            command.PrecioCosto,
+            command.ProveedorId,
+            command.CodigoProveedor);
 
         await _unitOfWork.SaveChangesAsync(cancellationToken);
 
-        return ProductoResponse.Desde(producto);
+        return ProductoResponse.Desde(producto, proveedor?.Nombre);
     }
 }

@@ -22,6 +22,11 @@ public sealed class GlobalExceptionHandler : IExceptionHandler
             UnauthorizedDomainException ex => (HttpStatusCode.Unauthorized, ex.Code, ex.Message),
             NotFoundException ex => (HttpStatusCode.NotFound, ex.Code, ex.Message),
             BusinessRuleException ex => (HttpStatusCode.BadRequest, ex.Code, ex.Message),
+            InvalidDataException ex => (HttpStatusCode.BadRequest, "archivo_invalido", ex.Message),
+            BadHttpRequestException ex => ex.StatusCode == StatusCodes.Status413PayloadTooLarge
+                ? (HttpStatusCode.RequestEntityTooLarge, "archivo_demasiado_grande",
+                    "El archivo supera el tamaño máximo permitido (10 MB).")
+                : (HttpStatusCode.BadRequest, "solicitud_invalida", "La solicitud no es válida."),
             ValidationException ex => (HttpStatusCode.BadRequest, "validation_error", string.Join(" ", ex.Errors.Select(e => e.ErrorMessage))),
             _ => (HttpStatusCode.InternalServerError, "internal_error", "Ocurrió un error inesperado.")
         };

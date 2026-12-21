@@ -9,13 +9,18 @@ namespace Despensa.Application.Tests.Productos;
 public class ActualizarProductoHandlerTests
 {
     private readonly IProductoRepository _productoRepository = Substitute.For<IProductoRepository>();
+    private readonly IProveedorRepository _proveedorRepository = Substitute.For<IProveedorRepository>();
     private readonly IUnitOfWork _unitOfWork = Substitute.For<IUnitOfWork>();
     private readonly ActualizarProductoHandler _handler;
 
     public ActualizarProductoHandlerTests()
     {
         _unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>()).Returns(1);
-        _handler = new ActualizarProductoHandler(_productoRepository, _unitOfWork, new ActualizarProductoValidator());
+        _handler = new ActualizarProductoHandler(
+            _productoRepository,
+            _proveedorRepository,
+            _unitOfWork,
+            new ActualizarProductoValidator());
     }
 
     private static Producto CrearProducto()

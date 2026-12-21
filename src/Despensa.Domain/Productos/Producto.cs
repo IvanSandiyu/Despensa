@@ -1,4 +1,5 @@
 using Despensa.Domain.Common;
+using Despensa.Domain.Proveedores;
 
 namespace Despensa.Domain.Productos;
 
@@ -7,12 +8,17 @@ public sealed class Producto
     public const int NombreMaxLength = 120;
     public const int CodigoBarrasMaxLength = 40;
     public const int CategoriaMaxLength = 60;
+    public const int CodigoProveedorMaxLength = 40;
     public const decimal PrecioMaximo = 99_999_999.99m;
     public const decimal CantidadMaxima = 999_999_999.999m;
 
     public Guid Id { get; private set; }
     public string Nombre { get; private set; } = string.Empty;
     public string? CodigoBarras { get; private set; }
+    public Guid? ProveedorId { get; private set; }
+    public Proveedor? Proveedor { get; private set; }
+    public decimal? PrecioCosto { get; private set; }
+    public string? CodigoProveedor { get; private set; }
     public string Categoria { get; private set; } = string.Empty;
     public decimal PrecioVenta { get; private set; }
     public TipoVenta TipoVenta { get; private set; }
@@ -33,7 +39,10 @@ public sealed class Producto
         decimal precioVenta,
         TipoVenta tipoVenta,
         decimal stockInicial,
-        decimal stockMinimo)
+        decimal stockMinimo,
+        decimal? precioCosto = null,
+        Guid? proveedorId = null,
+        string? codigoProveedor = null)
     {
         var ahora = DateTime.UtcNow;
 
@@ -46,6 +55,7 @@ public sealed class Producto
         };
 
         producto.DefinirDatos(nombre, codigoBarras, categoria, precioVenta, tipoVenta, stockMinimo);
+        producto.DefinirProveedorYPrecioCosto(precioCosto, proveedorId, codigoProveedor);
         producto.StockActual = ValidarCantidad(stockInicial, "El stock inicial");
 
         return producto;
@@ -61,10 +71,58 @@ public sealed class Producto
         string categoria,
         decimal precioVenta,
         TipoVenta tipoVenta,
-        decimal stockMinimo)
+        decimal stockMinimo,
+        decimal? precioCosto = null,
+        Guid? proveedorId = null,
+        string? codigoProveedor = null)
     {
         DefinirDatos(nombre, codigoBarras, categoria, precioVenta, tipoVenta, stockMinimo);
+        DefinirProveedorYPrecioCosto(precioCosto, proveedorId, codigoProveedor);
         FechaActualizacionUtc = DateTime.UtcNow;
+    }
+
+    private void DefinirProveedorYPrecioCosto(decimal? precioCosto, Guid? proveedorId, string? codigoProveedor)
+    {
+        if (precioCosto.HasValue)
+        {
+            if (precioCosto.Value < 0 || precioCosto.Value > PrecioMaximo)
+            {
+                throw new BusinessRuleException(
+                    "producto_precio_costo_invalido",
+                    "El precio de costo debe estar entre cero y el m\u00e1ximo permitido.");
+            }
+
+            if (decimal.Round(precioCosto.Value, 2) != precioCosto.Value)
+            {
+                throw new BusinessRuleException(
+                    "producto_precio_costo_invalido",
+                    "El precio de costo no puede tener m\u00e1s de 2 decimales.");
+            }
+        }
+
+        if (proveedorId == Guid.Empty)
+        {
+            throw new BusinessRuleException(
+                "producto_proveedor_invalido",
+                "El proveedor seleccionado no es v\u00e1lido.");
+        }
+
+        var codigoNormalizado = (codigoProveedor ?? string.Empty).Trim();
+        if (codigoNormalizado.Length == 0)
+        {
+            codigoNormalizado = null;
+        }
+
+        if (codigoNormalizado is not null && codigoNormalizado.Length > CodigoProveedorMaxLength)
+        {
+            throw new BusinessRuleException(
+                "producto_codigo_proveedor_invalido",
+                $"El c\u00f3digo de proveedor no puede superar los {CodigoProveedorMaxLength} caracteres.");
+        }
+
+        PrecioCosto = precioCosto;
+        ProveedorId = proveedorId;
+        CodigoProveedor = codigoNormalizado;
     }
 
     public void Activar()

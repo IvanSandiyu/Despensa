@@ -1,6 +1,7 @@
 using Despensa.Application.Common.Interfaces;
 using Despensa.Domain.Common;
 using Despensa.Domain.Productos;
+using Despensa.Domain.Proveedores;
 using FluentValidation;
 
 namespace Despensa.Application.Productos.CrearProducto;
@@ -8,15 +9,18 @@ namespace Despensa.Application.Productos.CrearProducto;
 public sealed class CrearProductoHandler
 {
     private readonly IProductoRepository _productoRepository;
+    private readonly IProveedorRepository _proveedorRepository;
     private readonly IUnitOfWork _unitOfWork;
     private readonly IValidator<CrearProductoCommand> _validator;
 
     public CrearProductoHandler(
         IProductoRepository productoRepository,
+        IProveedorRepository proveedorRepository,
         IUnitOfWork unitOfWork,
         IValidator<CrearProductoCommand> validator)
     {
         _productoRepository = productoRepository;
+        _proveedorRepository = proveedorRepository;
         _unitOfWork = unitOfWork;
         _validator = validator;
     }
@@ -30,6 +34,18 @@ public sealed class CrearProductoHandler
             throw new BusinessRuleException("validation_error", errors);
         }
 
+        Proveedor? proveedor = null;
+        if (command.ProveedorId.HasValue)
+        {
+            proveedor = await _proveedorRepository.ObtenerPorIdAsync(command.ProveedorId.Value, cancellationToken);
+            if (proveedor is null)
+            {
+                throw new BusinessRuleException(
+                    "producto_proveedor_invalido",
+                    "El proveedor seleccionado no existe.");
+            }
+        }
+
         var producto = Producto.Crear(
             command.Nombre,
             command.CodigoBarras,
@@ -37,7 +53,10 @@ public sealed class CrearProductoHandler
             command.Precio,
             command.TipoVenta,
             command.StockInicial,
-            command.StockMinimo);
+            command.StockMinimo,
+            command.PrecioCosto,
+            command.ProveedorId,
+            command.CodigoProveedor);
 
         if (producto.CodigoBarras is not null &&
             await _productoRepository.ExisteCodigoBarrasAsync(producto.CodigoBarras, null, cancellationToken))
@@ -50,6 +69,6 @@ public sealed class CrearProductoHandler
         await _productoRepository.AgregarAsync(producto, cancellationToken);
         await _unitOfWork.SaveChangesAsync(cancellationToken);
 
-        return ProductoResponse.Desde(producto);
+        return ProductoResponse.Desde(producto, proveedor?.Nombre);
     }
 }

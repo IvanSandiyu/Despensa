@@ -284,6 +284,113 @@ public class ProductoTests
     }
 
     [Fact]
+    public void Crear_ConProveedorCostoYCodigo_GuardaDatosNormalizados()
+    {
+        var proveedorId = Guid.NewGuid();
+
+        var producto = Producto.Crear(
+            "Yerba mate",
+            null,
+            "Almacén",
+            5200m,
+            TipoVenta.Unidad,
+            0m,
+            3m,
+            1200.50m,
+            proveedorId,
+            "  A-1  ");
+
+        Assert.Equal(proveedorId, producto.ProveedorId);
+        Assert.Equal(1200.50m, producto.PrecioCosto);
+        Assert.Equal("A-1", producto.CodigoProveedor);
+        Assert.Null(producto.Proveedor);
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(10.123)]
+    [InlineData(100000000)]
+    public void Crear_PrecioCostoInvalido_LanzaExcepcionDeNegocio(decimal precioCosto)
+    {
+        AssertBusinessRule(
+            () => Producto.Crear(
+                "Yerba mate",
+                null,
+                "Almacén",
+                5200m,
+                TipoVenta.Unidad,
+                0m,
+                3m,
+                precioCosto),
+            "producto_precio_costo_invalido");
+    }
+
+    [Fact]
+    public void Crear_ProveedorVacioOCodigoDemasiadoLargo_LanzaExcepcionDeNegocio()
+    {
+        AssertBusinessRule(
+            () => Producto.Crear(
+                "Yerba mate",
+                null,
+                "Almacén",
+                5200m,
+                TipoVenta.Unidad,
+                0m,
+                3m,
+                proveedorId: Guid.Empty),
+            "producto_proveedor_invalido");
+
+        AssertBusinessRule(
+            () => Producto.Crear(
+                "Yerba mate",
+                null,
+                "Almacén",
+                5200m,
+                TipoVenta.Unidad,
+                0m,
+                3m,
+                codigoProveedor: new string('A', Producto.CodigoProveedorMaxLength + 1)),
+            "producto_codigo_proveedor_invalido");
+    }
+
+    [Fact]
+    public void Actualizar_ProveedorCostoYCodigo_SeAsignanYSePuedenLimpiar()
+    {
+        var producto = CrearValido();
+        var proveedorId = Guid.NewGuid();
+
+        producto.Actualizar(
+            "Yerba mate",
+            null,
+            "Almacén",
+            5200m,
+            TipoVenta.Unidad,
+            3m,
+            900m,
+            proveedorId,
+            "  ABC-9  ");
+
+        Assert.Equal(proveedorId, producto.ProveedorId);
+        Assert.Equal(900m, producto.PrecioCosto);
+        Assert.Equal("ABC-9", producto.CodigoProveedor);
+
+        producto.Actualizar(
+            "Yerba mate",
+            null,
+            "Almacén",
+            5200m,
+            TipoVenta.Unidad,
+            3m,
+            null,
+            null,
+            "   ");
+
+        Assert.Null(producto.ProveedorId);
+        Assert.Null(producto.PrecioCosto);
+        Assert.Null(producto.CodigoProveedor);
+    }
+
+    [Fact]
     public void DesactivarYActivar_CambianElEstadoYActualizanLaFecha()
     {
         var producto = CrearValido();

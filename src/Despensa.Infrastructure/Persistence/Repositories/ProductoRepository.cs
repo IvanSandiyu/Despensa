@@ -19,7 +19,9 @@ public sealed class ProductoRepository : IProductoRepository
         bool soloBajoStock,
         CancellationToken cancellationToken = default)
     {
-        var query = _dbContext.Productos.AsNoTracking();
+        IQueryable<Producto> query = _dbContext.Productos
+            .AsNoTracking()
+            .Include(x => x.Proveedor);
 
         if (!string.IsNullOrWhiteSpace(busqueda))
         {
@@ -47,7 +49,16 @@ public sealed class ProductoRepository : IProductoRepository
 
     public async Task<Producto?> ObtenerPorIdAsync(Guid id, CancellationToken cancellationToken = default)
     {
-        return await _dbContext.Productos.FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
+        return await _dbContext.Productos
+            .Include(x => x.Proveedor)
+            .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<Producto>> ListarTodosParaImportarAsync(CancellationToken cancellationToken = default)
+    {
+        return await _dbContext.Productos
+            .OrderBy(x => x.Nombre)
+            .ToListAsync(cancellationToken);
     }
 
     public async Task<IReadOnlyList<Producto>> ObtenerPorIdsAsync(

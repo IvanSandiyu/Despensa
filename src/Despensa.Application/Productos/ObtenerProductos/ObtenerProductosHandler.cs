@@ -26,6 +26,6 @@ public sealed class ObtenerProductosHandler
             query.SoloBajoStock,
             cancellationToken);
 
-        return productos.Select(ProductoResponse.Desde).ToList();
+        return productos.Select(producto => ProductoResponse.Desde(producto)).ToList();
     }
 }

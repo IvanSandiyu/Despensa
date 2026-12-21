@@ -21,5 +21,7 @@ public interface IProductoRepository
         Guid? excluirId = null,
         CancellationToken cancellationToken = default);
 
+    Task<IReadOnlyList<Producto>> ListarTodosParaImportarAsync(CancellationToken cancellationToken = default);
+
     Task AgregarAsync(Producto producto, CancellationToken cancellationToken = default);
 }

@@ -68,7 +68,7 @@ dotnet dotnet-ef migrations add NombreMigracion --project src/Despensa.Infrastru
 
 ## Módulo Productos
 
-El front de Productos (`/admin/productos`) está conectado a la API real; junto con Ventas y caja son los únicos módulos conectados al backend. El resto de los paneles sigue usando datos de demostración.
+El front de Productos (`/admin/productos`) está conectado a la API real. También están conectados a la API: Panel (métricas), Ventas y caja, Fiado, Proveedores y Compras. Stock y Facturación electrónica siguen como módulos pendientes/demo.
 
 | Método | Ruta | Caso de uso |
 |---|---|---|
@@ -77,6 +77,8 @@ El front de Productos (`/admin/productos`) está conectado a la API real; junto 
 | POST | `/api/productos` | Crear producto |
 | PUT | `/api/productos/{id}` | Actualizar datos del catálogo |
 | PATCH | `/api/productos/{id}/estado` | Activar o desactivar |
+| POST | `/api/productos/importar-excel` | Importar lista de precios `.xlsx` (solo rol `Admin`) |
+| GET | `/api/productos/exportar-excel` | Exportar catálogo a Excel (solo rol `Admin`) |
 
 Todos los endpoints requieren la cookie de sesión. Reglas principales:
 
@@ -84,6 +86,22 @@ Todos los endpoints requieren la cookie de sesión. Reglas principales:
 - Los productos no se eliminan: se desactivan para conservar el historial de ventas.
 - El stock solo se define al crear el producto; editar el producto no lo modifica. Las ventas lo descuentan y las anulaciones lo reponen generando movimientos; el resto de los ajustes se hará desde el módulo Stock.
 - Los importes y cantidades usan `decimal`.
+- Cada producto puede guardar proveedor, precio de costo y código de proveedor (`CodigoProveedor`).
+- En la pantalla de productos se puede ordenar por precio (menor/mayor) haciendo clic en la columna Precio.
+- Al crear/editar, el campo **Ganancia %** permite calcular automáticamente el precio de venta a partir del costo (y también recalcula el % si se modifica el precio con un costo cargado). El porcentaje es una ayuda de la UI; en la base se guardan precio de costo y precio de venta.
+
+### Importación y exportación de Excel
+
+La importación acepta archivos `.xlsx` de hasta 10 MB. Se procesa una hoja por proveedor y se toma **solo la tabla principal** de cada hoja (la que empieza en la cabecera superior); las tablas laterales y las secciones inferiores con otro título se ignoran. También se omiten las filas sin precio público mayor a cero.
+
+- El proveedor se toma del nombre de la hoja (o de una columna `Proveedor` si existe, como en el archivo exportado) y se crea si no existe.
+- Se reconocen cabeceras habituales como `Producto`, `Public.`/`Publico`/`Sugerido`, `P. unit.`/`Prec.`/`P. Fina` y `N°`/`Nº`/`Nª`. Las hojas sin columna `Producto` (por ejemplo `TREGAR` o `STOCK`) infieren la columna de descripción a la izquierda del precio público.
+- Los productos se agrupan por proveedor + nombre normalizado. Si ya existen se actualizan precio de venta, precio de costo y código de proveedor, conservando categoría, forma de venta, stock y stock mínimo. Si el mismo producto aparece repetido en la importación, gana la última fila.
+- Si existe un único producto manual sin proveedor con el mismo nombre, se vincula a ese proveedor; si hay varios con ese nombre, se dejan intactos y se crea el producto del proveedor.
+- Los productos nuevos se crean en categoría `Almacén`, forma de venta `Unidad`, stock inicial 0 y stock mínimo 3. Toda la importación se guarda en un único `SaveChanges`.
+- La exportación genera `productos-YYYY-MM-DD.xlsx` con una hoja `Catálogo` (incluye proveedor) y una hoja por proveedor. El archivo puede reimportarse.
+
+Los endpoints de importación/exportación son solo para rol `Admin`. El frontend de Productos ofrece los botones «Importar Excel» y «Exportar Excel» y muestra un resumen con filas creadas, actualizadas, vinculadas, omitidas y errores.
 
 ## Módulo Ventas y caja
 
@@ -106,6 +124,16 @@ Reglas principales:
 - Una venta, el descuento de stock y los movimientos de stock (`Salida`) y caja (`Ingreso`) se guardan en un único `SaveChanges` de EF Core, dentro de una transacción atómica.
 - Las ventas no se borran: se anulan cambiando su estado a `Anulada`. La anulación repone el stock con movimientos de `Entrada` y registra un `Egreso` en caja por el mismo medio de pago y monto; no se puede anular dos veces.
 - Una venta fiada exige un nombre de cliente distinto de «Consumidor final». Mientras el módulo Fiado siga siendo una demostración, la venta se registra en caja con medio `Fiado` y el cliente indicado, sin generar deuda ni cuenta corriente.
+
+## Módulo Reportes / Panel
+
+El Panel (`/admin`) consume métricas reales desde la API.
+
+| Método | Ruta | Caso de uso |
+|---|---|---|
+| GET | `/api/reportes/resumen` | Resumen de métricas del negocio |
+
+Incluye: ventas de hoy/semana/mes/histórico y ticket promedio, ventas por medio de pago, serie de últimos 7 días, productos más vendidos, productos con stock bajo/sin stock, valor de inventario (venta/costo), ganancia potencial y deuda de fiado.
 
 ## Pruebas
 

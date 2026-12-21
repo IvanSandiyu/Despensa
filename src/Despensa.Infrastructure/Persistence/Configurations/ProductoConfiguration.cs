@@ -13,6 +13,8 @@ public sealed class ProductoConfiguration : IEntityTypeConfiguration<Producto>
 
         builder.Property(x => x.Nombre).HasMaxLength(Producto.NombreMaxLength).IsRequired();
         builder.Property(x => x.CodigoBarras).HasMaxLength(Producto.CodigoBarrasMaxLength);
+        builder.Property(x => x.PrecioCosto).HasColumnType("decimal(18,2)");
+        builder.Property(x => x.CodigoProveedor).HasMaxLength(Producto.CodigoProveedorMaxLength);
         builder.Property(x => x.Categoria).HasMaxLength(Producto.CategoriaMaxLength).IsRequired();
         builder.Property(x => x.PrecioVenta).HasColumnType("decimal(18,2)").IsRequired();
         builder.Property(x => x.TipoVenta).HasConversion<int>().IsRequired();
@@ -22,10 +24,16 @@ public sealed class ProductoConfiguration : IEntityTypeConfiguration<Producto>
         builder.Property(x => x.FechaCreacionUtc).IsRequired();
         builder.Property(x => x.FechaActualizacionUtc).IsRequired();
 
+        builder.HasOne(x => x.Proveedor)
+            .WithMany()
+            .HasForeignKey(x => x.ProveedorId)
+            .OnDelete(DeleteBehavior.Restrict);
+
         builder.HasIndex(x => x.CodigoBarras)
             .IsUnique()
             .HasFilter("[CodigoBarras] IS NOT NULL");
         builder.HasIndex(x => x.Nombre);
         builder.HasIndex(x => x.Categoria);
+        builder.HasIndex(x => x.ProveedorId);
     }
 }

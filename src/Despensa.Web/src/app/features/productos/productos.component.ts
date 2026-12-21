@@ -5,11 +5,13 @@ import { descargarCsv, sufijoFechaLocal } from '../../core/csv';
 import {
   CATEGORIAS_PRODUCTO,
   CrearProductoPayload,
+  ImportarProductosExcelResultado,
   ProductoApi,
   ProductoPayload,
   ProductosService,
   TipoVenta
 } from '../../core/productos.service';
+import { ProveedorApi, ProveedoresService } from '../../core/proveedores.service';
 
 interface FormularioProducto {
   nombre: string;
@@ -19,7 +21,13 @@ interface FormularioProducto {
   stock: number | null;
   stockMinimo: number | null;
   tipoVenta: TipoVenta;
+  proveedorId: string;
+  precioCosto: number | null;
+  codigoProveedor: string;
+  gananciaPorcentaje: number | null;
 }
+
+type OrdenPrecio = 'ninguno' | 'asc' | 'desc';
 
 @Component({
   selector: 'app-productos',
@@ -29,17 +37,26 @@ interface FormularioProducto {
 })
 export class ProductosComponent implements OnInit {
   private readonly productosService = inject(ProductosService);
+  private readonly proveedoresService = inject(ProveedoresService);
+  private readonly maximoBytesExcel = 10 * 1024 * 1024;
 
   readonly categorias = CATEGORIAS_PRODUCTO;
 
   productos: ProductoApi[] = [];
+  proveedores: ProveedorApi[] = [];
 
   busqueda = '';
   categoria = 'Todas';
   soloBajoStock = false;
+  ordenPrecio: OrdenPrecio = 'ninguno';
 
   cargando = false;
   errorCarga = '';
+
+  importandoExcel = false;
+  exportandoExcel = false;
+  errorExcel = '';
+  resultadoImportacion: ImportarProductosExcelResultado | null = null;
 
   modalAbierto = false;
   editandoId: string | null = null;
@@ -52,22 +69,34 @@ export class ProductosComponent implements OnInit {
   private toastTimer: ReturnType<typeof setTimeout> | null = null;
 
   async ngOnInit(): Promise<void> {
-    await this.cargar();
+    await Promise.all([this.cargar(), this.cargarProveedores()]);
   }
 
   get filtrados(): ProductoApi[] {
     const termino = this.busqueda.trim().toLowerCase();
 
-    return this.productos.filter((producto) => {
+    const filtrados = this.productos.filter((producto) => {
       const coincideTexto =
         termino.length === 0 ||
         producto.nombre.toLowerCase().includes(termino) ||
-        (producto.codigoBarras ?? '').toLowerCase().includes(termino);
+        (producto.codigoBarras ?? '').toLowerCase().includes(termino) ||
+        (producto.proveedor ?? '').toLowerCase().includes(termino) ||
+        (producto.codigoProveedor ?? '').toLowerCase().includes(termino);
       const coincideCategoria = this.categoria === 'Todas' || producto.categoria === this.categoria;
       const coincideStock = !this.soloBajoStock || producto.stock <= producto.stockMinimo;
 
       return coincideTexto && coincideCategoria && coincideStock;
     });
+
+    if (this.ordenPrecio === 'asc') {
+      return [...filtrados].sort((a, b) => a.precio - b.precio);
+    }
+
+    if (this.ordenPrecio === 'desc') {
+      return [...filtrados].sort((a, b) => b.precio - a.precio);
+    }
+
+    return filtrados;
   }
 
   get activos(): number {
@@ -86,12 +115,100 @@ export class ProductosComponent implements OnInit {
   }
 
   get formularioValido(): boolean {
+    const costo = this.formulario.precioCosto;
+    const costoValido =
+      costo === null ||
+      costo === undefined ||
+      (!Number.isNaN(Number(costo)) && Number(costo) >= 0);
+
     return (
       this.formulario.nombre.trim().length > 1 &&
       (this.formulario.precio ?? 0) > 0 &&
       (this.formulario.stock ?? 0) >= 0 &&
-      (this.formulario.stockMinimo ?? 0) >= 0
+      (this.formulario.stockMinimo ?? 0) >= 0 &&
+      costoValido
     );
+  }
+
+  get erroresImportacionVisibles(): ImportarProductosExcelResultado['errores'] {
+    return this.resultadoImportacion?.errores.slice(0, 25) ?? [];
+  }
+
+  alternarOrdenPrecio(): void {
+    if (this.ordenPrecio === 'ninguno') {
+      this.ordenPrecio = 'asc';
+      return;
+    }
+
+    if (this.ordenPrecio === 'asc') {
+      this.ordenPrecio = 'desc';
+      return;
+    }
+
+    this.ordenPrecio = 'ninguno';
+  }
+
+  indicadorOrdenPrecio(): string {
+    if (this.ordenPrecio === 'asc') {
+      return ' ↑';
+    }
+
+    if (this.ordenPrecio === 'desc') {
+      return ' ↓';
+    }
+
+    return '';
+  }
+
+  alCambiarPrecioCosto(): void {
+    this.recalcularPrecioPorGanancia();
+  }
+
+  alCambiarGanancia(): void {
+    this.recalcularPrecioPorGanancia();
+  }
+
+  alCambiarPrecioVenta(): void {
+    this.recalcularGananciaPorPrecio();
+  }
+
+  private recalcularPrecioPorGanancia(): void {
+    const costo = this.numeroONulo(this.formulario.precioCosto);
+    const ganancia = this.numeroONulo(this.formulario.gananciaPorcentaje);
+
+    if (costo === null || ganancia === null || costo < 0) {
+      return;
+    }
+
+    this.formulario.precio = this.redondearMoneda(costo * (1 + ganancia / 100));
+  }
+
+  private recalcularGananciaPorPrecio(): void {
+    const costo = this.numeroONulo(this.formulario.precioCosto);
+    const precio = this.numeroONulo(this.formulario.precio);
+
+    if (costo === null || precio === null || costo <= 0) {
+      return;
+    }
+
+    this.formulario.gananciaPorcentaje = this.redondearPorcentaje(((precio - costo) / costo) * 100);
+  }
+
+  private numeroONulo(valor: number | null | undefined): number | null {
+    if (valor === null || valor === undefined || valor === ('' as unknown)) {
+      return null;
+    }
+
+    const numero = Number(valor);
+    return Number.isNaN(numero) ? null : numero;
+  }
+
+  private redondearMoneda(valor: number): number {
+    return Math.round((valor + Number.EPSILON) * 100) / 100;
+  }
+
+  private redondearPorcentaje(valor: number): number {
+    return Math.round((valor + Number.EPSILON) * 100) / 100;
   }
 
   async cargar(): Promise<void> {
@@ -104,6 +221,14 @@ export class ProductosComponent implements OnInit {
       this.errorCarga = this.mensajeError(error);
     } finally {
       this.cargando = false;
+    }
+  }
+
+  async cargarProveedores(): Promise<void> {
+    try {
+      this.proveedores = await this.proveedoresService.listar();
+    } catch {
+      this.proveedores = [];
     }
   }
 
@@ -143,6 +268,67 @@ export class ProductosComponent implements OnInit {
     this.mostrarToast(`Exportados ${productos.length} productos a CSV.`);
   }
 
+  async importarExcel(event: Event): Promise<void> {
+    const input = event.target as HTMLInputElement;
+    const archivo = input.files?.[0];
+    input.value = '';
+
+    if (!archivo || this.importandoExcel) {
+      return;
+    }
+
+    this.errorExcel = '';
+    this.resultadoImportacion = null;
+
+    if (!archivo.name.toLowerCase().endsWith('.xlsx')) {
+      this.errorExcel = 'El archivo debe tener extensión .xlsx.';
+      return;
+    }
+
+    if (archivo.size > this.maximoBytesExcel) {
+      this.errorExcel = 'El archivo supera el tamaño máximo permitido (10 MB).';
+      return;
+    }
+
+    this.importandoExcel = true;
+
+    try {
+      const resultado = await this.productosService.importarExcel(archivo);
+      this.resultadoImportacion = resultado;
+      this.mostrarToast(
+        `Excel procesado: ${resultado.productosCreados} creados y ${resultado.productosActualizados} actualizados.`
+      );
+      await Promise.all([this.cargar(), this.cargarProveedores()]);
+    } catch (error) {
+      this.errorExcel = this.mensajeError(error);
+    } finally {
+      this.importandoExcel = false;
+    }
+  }
+
+  async exportarExcel(): Promise<void> {
+    if (this.exportandoExcel) {
+      return;
+    }
+
+    this.exportandoExcel = true;
+    this.errorExcel = '';
+
+    try {
+      const archivo = await this.productosService.exportarExcel();
+      this.descargarBlob(archivo.contenido, archivo.nombreArchivo);
+      this.mostrarToast('Catálogo exportado a Excel.');
+    } catch (error) {
+      this.errorExcel = this.mensajeError(error);
+    } finally {
+      this.exportandoExcel = false;
+    }
+  }
+
+  cerrarResultadoImportacion(): void {
+    this.resultadoImportacion = null;
+  }
+
   abrirNuevo(): void {
     this.editandoId = null;
     this.formulario = this.formularioVacio();
@@ -159,7 +345,16 @@ export class ProductosComponent implements OnInit {
       precio: producto.precio,
       stock: producto.stock,
       stockMinimo: producto.stockMinimo,
-      tipoVenta: producto.tipoVenta
+      tipoVenta: producto.tipoVenta,
+      proveedorId: producto.proveedorId ?? '',
+      precioCosto: producto.precioCosto,
+      codigoProveedor: producto.codigoProveedor ?? '',
+      gananciaPorcentaje:
+        producto.precioCosto !== null && producto.precioCosto > 0
+          ? this.redondearPorcentaje(
+              ((producto.precio - producto.precioCosto) / producto.precioCosto) * 100
+            )
+          : null
     };
     this.errorFormulario = '';
     this.modalAbierto = true;
@@ -181,13 +376,21 @@ export class ProductosComponent implements OnInit {
     this.guardando = true;
     this.errorFormulario = '';
 
+    const precioCosto =
+      this.formulario.precioCosto === null || this.formulario.precioCosto === undefined
+        ? null
+        : Number(this.formulario.precioCosto);
+
     const payload: ProductoPayload = {
       nombre: this.formulario.nombre.trim(),
       codigoBarras: this.formulario.codigoBarras.trim() || null,
       categoria: this.formulario.categoria,
       precio: Number(this.formulario.precio),
       tipoVenta: this.formulario.tipoVenta,
-      stockMinimo: Number(this.formulario.stockMinimo ?? 0)
+      stockMinimo: Number(this.formulario.stockMinimo ?? 0),
+      precioCosto: Number.isNaN(precioCosto) ? null : precioCosto,
+      proveedorId: this.formulario.proveedorId || null,
+      codigoProveedor: this.formulario.codigoProveedor.trim() || null
     };
 
     try {
@@ -241,12 +444,31 @@ export class ProductosComponent implements OnInit {
       precio: null,
       stock: 0,
       stockMinimo: 3,
-      tipoVenta: 'Unidad'
+      tipoVenta: 'Unidad',
+      proveedorId: '',
+      precioCosto: null,
+      codigoProveedor: '',
+      gananciaPorcentaje: null
     };
   }
 
   private mensajeError(error: unknown): string {
     return error instanceof Error ? error.message : 'Ocurrió un error inesperado.';
+  }
+
+  private descargarBlob(blob: Blob, nombreArchivo: string): void {
+    const url = URL.createObjectURL(blob);
+    const enlace = document.createElement('a');
+
+    enlace.href = url;
+    enlace.download = nombreArchivo;
+    enlace.style.display = 'none';
+
+    document.body.appendChild(enlace);
+    enlace.click();
+    document.body.removeChild(enlace);
+
+    setTimeout(() => URL.revokeObjectURL(url), 0);
   }
 
   private mostrarToast(mensaje: string): void {

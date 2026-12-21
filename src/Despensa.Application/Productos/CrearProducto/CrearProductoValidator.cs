@@ -44,5 +44,21 @@ public sealed class CrearProductoValidator : AbstractValidator<CrearProductoComm
             .LessThanOrEqualTo(Producto.CantidadMaxima).WithMessage("El stock mínimo supera el máximo permitido.")
             .Must(cantidad => decimal.Round(cantidad, 3) == cantidad)
                 .WithMessage("El stock mínimo no puede tener más de 3 decimales.");
+
+        RuleFor(x => x.PrecioCosto!.Value)
+            .GreaterThanOrEqualTo(0).WithMessage("El precio de costo no puede ser negativo.")
+            .LessThanOrEqualTo(Producto.PrecioMaximo)
+                .WithMessage($"El precio de costo no puede superar los {Producto.PrecioMaximo:N2}.")
+            .Must(costo => decimal.Round(costo, 2) == costo)
+                .WithMessage("El precio de costo no puede tener más de 2 decimales.")
+            .When(x => x.PrecioCosto.HasValue);
+
+        RuleFor(x => x.ProveedorId!.Value)
+            .NotEqual(Guid.Empty).WithMessage("El proveedor seleccionado no es válido.")
+            .When(x => x.ProveedorId.HasValue);
+
+        RuleFor(x => x.CodigoProveedor)
+            .MaximumLength(Producto.CodigoProveedorMaxLength)
+                .WithMessage($"El código de proveedor no puede superar los {Producto.CodigoProveedorMaxLength} caracteres.");
     }
 }

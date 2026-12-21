@@ -2,6 +2,74 @@
   margin-top: 18px;
 }
 
+.file-input {
+  display: none;
+}
+
+.provider-name {
+  display: block;
+  font-weight: 600;
+}
+
+.import-result {
+  margin-top: 16px;
+  padding: 16px 18px;
+}
+
+.import-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.import-head h3 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.import-head p,
+.import-detail {
+  margin: 4px 0 0;
+  font-size: 12.5px;
+  color: #74786f;
+}
+
+.import-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.import-stats span {
+  padding: 5px 10px;
+  border: 1px solid #e2daca;
+  border-radius: 999px;
+  background: #faf7f1;
+  font-size: 12px;
+  color: #55584f;
+}
+
+.import-stats strong {
+  color: #2b2f2a;
+}
+
+.import-errors {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid #ece5d8;
+}
+
+.import-errors ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  font-size: 12.5px;
+  color: #a33a2b;
+  max-height: 180px;
+  overflow-y: auto;
+}
+
 .barcode {
   font-family: "Cascadia Mono", Consolas, monospace;
   font-size: 11.5px;
@@ -35,4 +103,18 @@ td .sub .badge {
   background: #f2eee4;
   color: #7b7d72;
   cursor: not-allowed;
+}
+
+.sort-button {
+  border: 0;
+  padding: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.sort-button:hover {
+  color: #1a5a45;
 }

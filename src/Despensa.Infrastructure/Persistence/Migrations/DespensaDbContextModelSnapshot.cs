@@ -230,6 +230,10 @@ namespace Despensa.Infrastructure.Persistence.Migrations
                         .HasMaxLength(40)
                         .HasColumnType("nvarchar(40)");
 
+                    b.Property<string>("CodigoProveedor")
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
                     b.Property<DateTime>("FechaActualizacionUtc")
                         .HasColumnType("datetime2");
 
@@ -241,8 +245,14 @@ namespace Despensa.Infrastructure.Persistence.Migrations
                         .HasMaxLength(120)
                         .HasColumnType("nvarchar(120)");
 
+                    b.Property<decimal?>("PrecioCosto")
+                        .HasColumnType("decimal(18,2)");
+
                     b.Property<decimal>("PrecioVenta")
                         .HasColumnType("decimal(18,2)");
+
+                    b.Property<Guid?>("ProveedorId")
+                        .HasColumnType("uniqueidentifier");
 
                     b.Property<decimal>("StockActual")
                         .HasColumnType("decimal(18,3)");
@@ -262,6 +272,8 @@ namespace Despensa.Infrastructure.Persistence.Migrations
                         .HasFilter("[CodigoBarras] IS NOT NULL");
 
                     b.HasIndex("Nombre");
+
+                    b.HasIndex("ProveedorId");
 
                     b.ToTable("Productos", (string)null);
                 });
@@ -522,6 +534,16 @@ namespace Despensa.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("VentaId")
                         .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("Despensa.Domain.Productos.Producto", b =>
+                {
+                    b.HasOne("Despensa.Domain.Proveedores.Proveedor", "Proveedor")
+                        .WithMany()
+                        .HasForeignKey("ProveedorId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Proveedor");
                 });
 
             modelBuilder.Entity("Despensa.Domain.Stock.MovimientoStock", b =>

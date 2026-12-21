@@ -14,6 +14,9 @@ using Despensa.Application.Fiado.RegistrarPagoFiado;
 using Despensa.Application.Productos.ActualizarProducto;
 using Despensa.Application.Productos.CambiarEstadoProducto;
 using Despensa.Application.Productos.CrearProducto;
+using Despensa.Application.Productos.Excel;
+using Despensa.Application.Productos.ExportarExcel;
+using Despensa.Application.Productos.ImportarExcel;
 using Despensa.Application.Productos.ObtenerProductoPorId;
 using Despensa.Application.Productos.ObtenerProductos;
 using Despensa.Application.Proveedores.ActualizarProveedor;
@@ -21,6 +24,7 @@ using Despensa.Application.Proveedores.CambiarEstadoProveedor;
 using Despensa.Application.Proveedores.CrearProveedor;
 using Despensa.Application.Proveedores.ObtenerProveedorPorId;
 using Despensa.Application.Proveedores.ObtenerProveedores;
+using Despensa.Application.Reportes.ObtenerResumenNegocio;
 using Despensa.Application.Ventas.AnularVenta;
 using Despensa.Application.Ventas.CrearVenta;
 using Despensa.Application.Ventas.ObtenerVentaPorId;
@@ -50,6 +54,11 @@ public static class DependencyInjection
         services.AddScoped<ObtenerProductosHandler>();
         services.AddScoped<ObtenerProductoPorIdHandler>();
 
+        services.AddSingleton<IProductoExcelReader, ProductoExcelReader>();
+        services.AddSingleton<IProductoExcelWriter, ProductoExcelWriter>();
+        services.AddScoped<ImportarProductosExcelHandler>();
+        services.AddScoped<ExportarProductosExcelHandler>();
+
         // Ventas y caja
         services.AddScoped<CrearVentaHandler>();
         services.AddScoped<IValidator<CrearVentaCommand>, CrearVentaValidator>();
@@ -59,6 +68,8 @@ public static class DependencyInjection
 
         services.AddScoped<ObtenerVentasHandler>();
         services.AddScoped<ObtenerVentaPorIdHandler>();
+
+        services.AddScoped<ObtenerResumenNegocioHandler>();
 
         // Fiado
         services.AddScoped<CrearClienteFiadoHandler>();

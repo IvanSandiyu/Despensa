@@ -3,17 +3,98 @@
     <div>
       <h2>Catálogo de productos</h2>
       <p>
-        Código de barras, precio y forma de venta. Los cambios se guardan en la base de datos a
-        través de la API. El stock se ajusta únicamente desde movimientos del módulo Stock.
+        Código de barras, proveedor, costo, precio y forma de venta. Los cambios se guardan en la
+        base de datos a través de la API. El stock se ajusta únicamente desde movimientos del módulo Stock.
       </p>
     </div>
 
     <div class="page-actions">
+      <input
+        #inputExcel
+        class="file-input"
+        type="file"
+        accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        (change)="importarExcel($event)" />
+      <button
+        class="btn btn-ghost"
+        type="button"
+        title="Importa listas de precios .xlsx (una hoja por proveedor)"
+        [disabled]="importandoExcel"
+        (click)="inputExcel.click()">
+        {{ importandoExcel ? 'Importando...' : 'Importar Excel' }}
+      </button>
+      <button
+        class="btn btn-ghost"
+        type="button"
+        title="Exporta el catálogo completo en Excel"
+        [disabled]="exportandoExcel || productos.length === 0"
+        (click)="exportarExcel()">
+        {{ exportandoExcel ? 'Exportando...' : 'Exportar Excel' }}
+      </button>
       <button class="btn btn-primary" type="button" (click)="abrirNuevo()">
         + Nuevo producto
       </button>
     </div>
   </div>
+
+  @if (errorExcel) {
+    <div class="load-error" role="alert">
+      <span>{{ errorExcel }}</span>
+      <button class="btn btn-ghost btn-sm" type="button" (click)="errorExcel = ''">
+        Cerrar
+      </button>
+    </div>
+  }
+
+  @if (resultadoImportacion) {
+    <section class="card import-result" aria-label="Resultado de la importación">
+      <div class="import-head">
+        <div>
+          <h3>Resultado de la importación</h3>
+          <p>
+            Se procesaron {{ resultadoImportacion.filasValidas }} filas válidas del Excel.
+          </p>
+        </div>
+        <button class="btn btn-ghost btn-sm" type="button" (click)="cerrarResultadoImportacion()">
+          Cerrar
+        </button>
+      </div>
+
+      <div class="import-stats">
+        <span><strong>{{ resultadoImportacion.productosCreados }}</strong> creados</span>
+        <span><strong>{{ resultadoImportacion.productosActualizados }}</strong> actualizados</span>
+        <span><strong>{{ resultadoImportacion.productosVinculados }}</strong> vinculados a proveedor</span>
+        <span><strong>{{ resultadoImportacion.proveedoresCreados }}</strong> proveedores creados</span>
+        <span><strong>{{ resultadoImportacion.filasOmitidasSinPrecio }}</strong> omitidas sin precio</span>
+        <span><strong>{{ resultadoImportacion.filasDuplicadas }}</strong> duplicadas</span>
+        <span><strong>{{ resultadoImportacion.filasConError }}</strong> con error</span>
+        <span><strong>{{ resultadoImportacion.hojasOmitidas }}</strong> hojas omitidas</span>
+      </div>
+
+      @if (resultadoImportacion.hojasSinImportar.length > 0) {
+        <p class="import-detail">
+          Hojas omitidas: {{ resultadoImportacion.hojasSinImportar.join(', ') }}
+        </p>
+      }
+
+      @if (resultadoImportacion.errores.length > 0) {
+        <div class="import-errors">
+          <p class="import-detail">Errores detectados:</p>
+          <ul>
+            @for (error of erroresImportacionVisibles; track $index) {
+              <li>{{ error.hoja }} · fila {{ error.fila }}: {{ error.mensaje }}</li>
+            }
+          </ul>
+          @if (resultadoImportacion.errores.length > erroresImportacionVisibles.length) {
+            <p class="import-detail">
+              Se muestran los primeros {{ erroresImportacionVisibles.length }} de
+              {{ resultadoImportacion.errores.length }} errores.
+            </p>
+          }
+        </div>
+      }
+    </section>
+  }
 
   <div class="stat-grid">
     <div class="stat-card">
@@ -42,7 +123,7 @@
         </svg>
         <input
           type="search"
-          placeholder="Buscar por nombre o código de barras"
+          placeholder="Buscar por nombre, código o proveedor"
           [(ngModel)]="busqueda"
           name="busqueda" />
       </label>
@@ -87,8 +168,13 @@
         <thead>
           <tr>
             <th>Producto</th>
+            <th>Proveedor</th>
             <th>Categoría</th>
-            <th class="num">Precio</th>
+            <th class="num">
+              <button class="sort-button" type="button" (click)="alternarOrdenPrecio()">
+                Precio{{ indicadorOrdenPrecio() }}
+              </button>
+            </th>
             <th class="num">Stock</th>
             <th>Estado</th>
             <th></th>
@@ -97,7 +183,7 @@
         <tbody>
           @if (cargando && productos.length === 0) {
             <tr>
-              <td colspan="6">
+              <td colspan="7">
                 <div class="empty-state">Cargando productos...</div>
               </td>
             </tr>
@@ -108,10 +194,25 @@
                   <span class="strong">{{ producto.nombre }}</span>
                   <span class="sub barcode">{{ producto.codigoBarras || 'Sin código' }}</span>
                 </td>
+                <td>
+                  @if (producto.proveedor) {
+                    <span class="provider-name">{{ producto.proveedor }}</span>
+                  } @else {
+                    <span class="sub">Sin proveedor</span>
+                  }
+                  @if (producto.codigoProveedor) {
+                    <span class="sub barcode">Cód. {{ producto.codigoProveedor }}</span>
+                  }
+                </td>
                 <td>{{ producto.categoria }}</td>
                 <td class="num strong">
                   {{ producto.precio | currency: 'ARS' : 'symbol-narrow' }}
                   <span class="sub">{{ producto.tipoVenta === 'Peso' ? 'por kg' : 'por unidad' }}</span>
+                  @if (producto.precioCosto !== null) {
+                    <span class="sub">
+                      Costo {{ producto.precioCosto | currency: 'ARS' : 'symbol-narrow' }}
+                    </span>
+                  }
                 </td>
                 <td class="num">
                   <span class="strong">{{ producto.stock | number: '1.0-3' }}</span>
@@ -152,7 +253,7 @@
               </tr>
             } @empty {
               <tr>
-                <td colspan="6">
+                <td colspan="7">
                   <div class="empty-state">
                     @if (productos.length === 0) {
                       Todavía no hay productos cargados. Usá «Nuevo producto» para agregar el primero.
@@ -222,13 +323,58 @@
             </label>
 
             <label class="form-field">
-              <span>Precio</span>
+              <span>Proveedor</span>
+              <select name="proveedorId" [(ngModel)]="formulario.proveedorId">
+                <option value="">Sin proveedor</option>
+                @for (proveedor of proveedores; track proveedor.id) {
+                  <option [value]="proveedor.id">{{ proveedor.nombre }}</option>
+                }
+              </select>
+            </label>
+
+            <label class="form-field">
+              <span>Código proveedor</span>
+              <input
+                type="text"
+                name="codigoProveedor"
+                maxlength="40"
+                [(ngModel)]="formulario.codigoProveedor"
+                placeholder="N° de artículo (opcional)" />
+            </label>
+
+            <label class="form-field">
+              <span>Precio costo</span>
+              <input
+                type="number"
+                name="precioCosto"
+                min="0"
+                step="0.01"
+                [(ngModel)]="formulario.precioCosto"
+                (ngModelChange)="alCambiarPrecioCosto()"
+                placeholder="Opcional" />
+            </label>
+
+            <label class="form-field">
+              <span>Ganancia %</span>
+              <input
+                type="number"
+                name="gananciaPorcentaje"
+                step="0.01"
+                [(ngModel)]="formulario.gananciaPorcentaje"
+                (ngModelChange)="alCambiarGanancia()"
+                placeholder="Ej.: 30" />
+              <span class="field-hint">Con costo cargado, calcula el precio de venta.</span>
+            </label>
+
+            <label class="form-field">
+              <span>Precio de venta</span>
               <input
                 type="number"
                 name="precio"
                 min="0"
                 step="0.01"
                 [(ngModel)]="formulario.precio"
+                (ngModelChange)="alCambiarPrecioVenta()"
                 placeholder="0,00" />
             </label>
 
@@ -269,7 +415,8 @@
             <p class="form-error" role="alert">{{ errorFormulario }}</p>
           } @else if (!formularioValido) {
             <p class="form-error">
-              El nombre y un precio mayor a cero son obligatorios; el stock no puede ser negativo.
+              El nombre y un precio de venta mayor a cero son obligatorios; el costo y el stock no
+              pueden ser negativos.
             </p>
           }
         </div>

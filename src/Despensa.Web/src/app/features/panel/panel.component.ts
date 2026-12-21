@@ -1,13 +1,7 @@
-import { CurrencyPipe, DatePipe } from '@angular/common';
-import { Component } from '@angular/core';
+import { CurrencyPipe, DatePipe, DecimalPipe } from '@angular/common';
+import { Component, OnInit, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import {
-  CLIENTES_FIADO,
-  PRODUCTOS,
-  VENTAS,
-  esHoy,
-  estaVencido
-} from '../../core/mock-data';
+import { ReportesService, ResumenNegocio } from '../../core/reportes.service';
 
 interface AccesoRapido {
   title: string;
@@ -18,24 +12,16 @@ interface AccesoRapido {
 
 @Component({
   selector: 'app-panel',
-  imports: [CurrencyPipe, DatePipe, RouterLink],
+  imports: [CurrencyPipe, DatePipe, DecimalPipe, RouterLink],
   templateUrl: './panel.component.html',
   styleUrl: './panel.component.scss'
 })
-export class PanelComponent {
-  readonly hoy = new Date();
-  readonly ventasHoy = VENTAS.filter((venta) => venta.estado === 'Cobrada' && esHoy(venta.fecha));
-  readonly totalHoy = this.ventasHoy.reduce((total, venta) => total + venta.total, 0);
-  readonly ticketsHoy = this.ventasHoy.length;
-  readonly ticketPromedio = this.ticketsHoy === 0 ? 0 : this.totalHoy / this.ticketsHoy;
-  readonly stockBajo = PRODUCTOS.filter((producto) => producto.stock <= producto.stockMinimo);
-  readonly totalProductos = PRODUCTOS.length;
-  readonly deudaTotal = CLIENTES_FIADO.reduce((total, cliente) => total + cliente.deuda, 0);
-  readonly clientesConDeuda = CLIENTES_FIADO.filter((cliente) => cliente.deuda > 0).length;
-  readonly clientesVencidos = CLIENTES_FIADO.filter(
-    (cliente) => cliente.deuda > 0 && estaVencido(cliente.fechaVencimiento)
-  ).length;
-  readonly ultimasVentas = VENTAS.slice(0, 6);
+export class PanelComponent implements OnInit {
+  private readonly reportesService = inject(ReportesService);
+
+  cargando = false;
+  error = '';
+  resumen: ResumenNegocio | null = null;
 
   readonly accesos: AccesoRapido[] = [
     {
@@ -71,10 +57,44 @@ export class PanelComponent {
     }
   ];
 
-  porcentajeStock(producto: { stock: number; stockMinimo: number }): number {
+  async ngOnInit(): Promise<void> {
+    await this.cargar();
+  }
+
+  async cargar(): Promise<void> {
+    this.cargando = true;
+    this.error = '';
+
+    try {
+      this.resumen = await this.reportesService.obtenerResumen();
+    } catch (error) {
+      this.error = error instanceof Error ? error.message : 'No se pudo cargar el resumen.';
+    } finally {
+      this.cargando = false;
+    }
+  }
+
+  porcentajeStock(producto: { stockActual: number; stockMinimo: number }): number {
     if (producto.stockMinimo <= 0) {
       return 100;
     }
-    return Math.min(100, Math.round((producto.stock / producto.stockMinimo) * 100));
+
+    return Math.min(100, Math.round((producto.stockActual / producto.stockMinimo) * 100));
+  }
+
+  porcentajeBarra(valor: number, maximo: number): number {
+    if (maximo <= 0) {
+      return 0;
+    }
+
+    return Math.max(4, Math.round((valor / maximo) * 100));
+  }
+
+  get maximoVentaDia(): number {
+    return Math.max(0, ...(this.resumen?.ventasUltimos7Dias.map((dia) => dia.total) ?? [0]));
+  }
+
+  get maximoMedioPago(): number {
+    return Math.max(0, ...(this.resumen?.ventasPorMedioPago.map((medio) => medio.total) ?? [0]));
   }
 }

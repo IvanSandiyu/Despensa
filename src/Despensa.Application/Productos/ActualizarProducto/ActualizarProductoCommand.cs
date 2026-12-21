@@ -9,4 +9,7 @@ public sealed record ActualizarProductoCommand(
     string Categoria,
     decimal Precio,
     TipoVenta TipoVenta,
-    decimal StockMinimo);
+    decimal StockMinimo,
+    decimal? PrecioCosto = null,
+    Guid? ProveedorId = null,
+    string? CodigoProveedor = null);

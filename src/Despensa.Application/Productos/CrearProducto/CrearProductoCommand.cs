@@ -9,4 +9,7 @@ public sealed record CrearProductoCommand(
     decimal Precio,
     TipoVenta TipoVenta,
     decimal StockInicial,
-    decimal StockMinimo);
+    decimal StockMinimo,
+    decimal? PrecioCosto = null,
+    Guid? ProveedorId = null,
+    string? CodigoProveedor = null);
