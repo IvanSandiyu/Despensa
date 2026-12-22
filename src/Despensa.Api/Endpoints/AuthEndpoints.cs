@@ -17,16 +17,20 @@ public static class AuthEndpoints
                 [FromBody] IniciarSesionCommand command,
                 IniciarSesionHandler handler,
                 HttpContext httpContext,
-                IWebHostEnvironment environment,
                 IOptions<JwtOptions> jwtOptions,
                 CancellationToken cancellationToken) =>
             {
                 var result = await handler.HandleAsync(command, cancellationToken);
 
+                // La cookie es Secure solo cuando la petición llega por HTTPS para que
+                // también funcione si el sitio se publica temporalmente solo por HTTP.
+                // Al habilitar HTTPS en el hosting, la cookie vuelve a enviarse Secure.
+                var secureCookie = httpContext.Request.IsHttps;
+
                 httpContext.Response.Cookies.Append(AuthCookieDefaults.CookieName, result.Token, new CookieOptions
                 {
                     HttpOnly = true,
-                    Secure = !environment.IsDevelopment() || httpContext.Request.IsHttps,
+                    Secure = secureCookie,
                     SameSite = SameSiteMode.Lax,
                     IsEssential = true,
                     Path = "/",
@@ -45,13 +49,13 @@ public static class AuthEndpoints
             .RequireRateLimiting("auth")
             .AllowAnonymous();
 
-        group.MapPost("/logout", (HttpContext httpContext, IWebHostEnvironment environment) =>
+        group.MapPost("/logout", (HttpContext httpContext) =>
             {
                 httpContext.Response.Cookies.Delete(AuthCookieDefaults.CookieName, new CookieOptions
                 {
                     Path = "/",
                     HttpOnly = true,
-                    Secure = !environment.IsDevelopment() || httpContext.Request.IsHttps,
+                    Secure = httpContext.Request.IsHttps,
                     SameSite = SameSiteMode.Lax,
                     IsEssential = true
                 });
