@@ -35,7 +35,7 @@
 }
 
 .modal-compra {
-  max-width: 780px;
+  max-width: 860px;
 }
 
 .detalle-row td {
@@ -86,8 +86,8 @@
 
 .linea-compra {
   display: grid;
-  grid-template-columns: minmax(0, 1.7fr) minmax(0, 0.8fr) minmax(0, 0.9fr) minmax(90px, auto) auto;
-  align-items: end;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 0.8fr) minmax(0, 0.9fr) minmax(90px, auto) auto;
+  align-items: start;
   gap: 8px;
   padding: 10px;
   border: 1px solid #e9e1d2;
@@ -95,25 +95,50 @@
   background: #faf7f0;
 }
 
+.linea-compra.con-caja {
+  grid-template-columns:
+    minmax(0, 1.4fr) minmax(0, 0.75fr) minmax(0, 0.65fr) minmax(0, 0.9fr)
+    minmax(90px, auto) auto;
+}
+
 .caja-toggle {
   display: flex;
   align-items: center;
   gap: 6px;
-  margin-top: 6px;
+  margin-top: 2px;
   font-size: 12px;
   color: #5d6b5f;
-  cursor: default;
+  cursor: pointer;
 }
 
-.caja-toggle input {
+.caja-toggle input[type='checkbox'] {
+  width: auto;
+  height: auto;
   margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  accent-color: #3f6b4f;
+  flex: 0 0 auto;
+}
+
+.caja-toggle span {
+  font-size: 12px;
+  font-weight: 500;
+  color: #5d6b5f;
+}
+
+.linea-quitar {
+  margin-top: 24px;
 }
 
 .linea-subtotal {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  padding-bottom: 10px;
+  padding-top: 0;
   font-size: 13px;
   text-align: right;
   white-space: nowrap;
@@ -185,5 +210,9 @@
 
   .linea-subtotal {
     text-align: left;
+  }
+
+  .linea-quitar {
+    margin-top: 0;
   }
 }

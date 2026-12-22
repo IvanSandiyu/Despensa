@@ -465,7 +465,7 @@
             </div>
 
             @for (linea of formularioCompra.lineas; track $index) {
-              <div class="linea-compra">
+              <div class="linea-compra" [class.con-caja]="linea.esCaja">
                 <div class="form-field linea-producto">
                   <span>Producto</span>
                   <select
@@ -478,17 +478,30 @@
                     }
                   </select>
 
-                  @if (unidadesPorCaja(linea.productoId); as unidades) {
+                  @if (linea.productoId && !productoEsPeso(linea.productoId)) {
                     <label class="caja-toggle">
                       <input
                         type="checkbox"
                         [name]="'esCaja-' + $index"
                         [(ngModel)]="linea.esCaja"
                         (ngModelChange)="alCambiarEsCaja(linea, $event)" />
-                      <span>Compra por caja · {{ unidades }} u. por caja</span>
+                      <span>Compra por caja</span>
                     </label>
                   }
                 </div>
+
+                @if (linea.esCaja) {
+                  <label class="form-field linea-unidades">
+                    <span>Unidades por caja</span>
+                    <input
+                      type="number"
+                      [name]="'unidadesCaja-' + $index"
+                      min="1"
+                      step="1"
+                      [(ngModel)]="linea.unidadesPorCaja"
+                      placeholder="Ej.: 24" />
+                  </label>
+                }
 
                 <label class="form-field linea-cantidad">
                   <span>{{ linea.esCaja ? 'Cajas' : 'Cantidad' }}</span>
@@ -519,11 +532,15 @@
                     }
                     @if (precioPublicoSugerido(linea); as precioPublico) {
                       <span class="field-hint">
-                        Precio público:
+                        Precio público por unidad:
                         {{ precioPublico | currency: 'ARS' : 'symbol-narrow' }}
                         @if (margenProducto(linea.productoId) !== null) {
                           ({{ margenProducto(linea.productoId) }}% de ganancia)
                         }
+                      </span>
+                    } @else if (unidadesPorCajaLinea(linea) === null) {
+                      <span class="field-hint">
+                        Ingresá cuántas unidades trae la caja para calcular el costo y el precio público.
                       </span>
                     } @else {
                       <span class="field-hint">
@@ -538,7 +555,7 @@
                   <strong>{{ subtotalLinea(linea) | currency: 'ARS' : 'symbol-narrow' }}</strong>
                   @if (linea.esCaja) {
                     <span class="sub">
-                      {{ (linea.cantidad ?? 0) * (unidadesPorCaja(linea.productoId) ?? 0) | number: '1.0-3' }} u.
+                      {{ (linea.cantidad ?? 0) * (unidadesPorCajaLinea(linea) ?? 0) | number: '1.0-3' }} u.
                     </span>
                   }
                 </div>
@@ -576,7 +593,8 @@
           } @else if (!compraValida) {
             <p class="form-error">
               Elegí un proveedor activo y completá cada línea con un producto distinto, cantidad
-              mayor a cero (entera si es por unidad) y precio unitario mayor a cero.
+              mayor a cero (entera si es por unidad o caja), precio mayor a cero y, si es caja,
+              las unidades que trae.
             </p>
           }
         </div>

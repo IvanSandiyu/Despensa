@@ -93,6 +93,8 @@ else
 app.UseSerilogRequestLogging();
 app.UseExceptionHandler();
 app.UseSecurityHeaders();
+app.UseDefaultFiles();
+app.UseStaticFiles();
 app.UseCors("Frontend");
 app.UseRateLimiter();
 app.UseAuthentication();
@@ -109,6 +111,23 @@ app.MapReportesEndpoints();
 app.MapGet("/api/health", () => Results.Ok(new { status = "ok" }))
     .WithName("Health")
     .AllowAnonymous();
+
+if (Directory.Exists(app.Environment.WebRootPath))
+{
+    var indexPath = Path.Combine(app.Environment.WebRootPath, "index.html");
+    if (File.Exists(indexPath))
+    {
+        app.MapFallback("{*path:nonfile}", (HttpContext context) =>
+        {
+            if (context.Request.Path.StartsWithSegments("/api"))
+            {
+                return Results.NotFound();
+            }
+
+            return Results.File(indexPath, "text/html; charset=utf-8");
+        });
+    }
+}
 
 app.Run();
 

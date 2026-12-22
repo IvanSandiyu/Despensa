@@ -27,7 +27,8 @@ public sealed class Compra
         Producto Producto,
         decimal Cantidad,
         decimal PrecioUnitario,
-        bool EsCaja = false);
+        bool EsCaja = false,
+        int? UnidadesPorCaja = null);
 
     public static Compra Crear(
         Guid proveedorId,
@@ -98,7 +99,8 @@ public sealed class Compra
                 item.Producto,
                 item.Cantidad,
                 item.PrecioUnitario,
-                item.EsCaja));
+                item.EsCaja,
+                item.UnidadesPorCaja));
         }
 
         var total = lineas.Sum(linea => linea.Subtotal);

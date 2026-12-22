@@ -228,6 +228,27 @@ public class CompraTests
     }
 
     [Fact]
+    public void Crear_CompraPorCajaConUnidadesEnLinea_UsaUnidadesIndicadas()
+    {
+        var producto = CrearProducto();
+
+        var compra = Compra.Crear(
+            Guid.NewGuid(),
+            null,
+            new[]
+            {
+                new Compra.Item(producto, 2m, 1200m, EsCaja: true, UnidadesPorCaja: 24)
+            });
+
+        var linea = Assert.Single(compra.Lineas);
+        Assert.True(linea.EsCaja);
+        Assert.Equal(24, linea.UnidadesPorCaja);
+        Assert.Equal(48m, linea.CantidadEnUnidades);
+        Assert.Equal(48m, compra.CantidadItems);
+        Assert.Equal(2400m, compra.Total);
+    }
+
+    [Fact]
     public void Crear_ProductoSinCajaMarcadoComoCaja_LanzaExcepcionDeNegocio()
     {
         var producto = CrearProducto();

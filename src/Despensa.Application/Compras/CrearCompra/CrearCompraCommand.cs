@@ -4,7 +4,8 @@ public sealed record CrearCompraLinea(
     Guid ProductoId,
     decimal Cantidad,
     decimal PrecioUnitario,
-    bool EsCaja = false);
+    bool EsCaja = false,
+    int? UnidadesPorCaja = null);
 
 public sealed record CrearCompraCommand(
     Guid ProveedorId,

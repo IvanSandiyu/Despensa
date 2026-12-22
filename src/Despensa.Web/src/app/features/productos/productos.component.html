@@ -175,7 +175,11 @@
                 Precio{{ indicadorOrdenPrecio() }}
               </button>
             </th>
-            <th class="num">Stock</th>
+            <th class="num">
+              <button class="sort-button" type="button" (click)="alternarOrdenStock()">
+                Stock{{ indicadorOrdenStock() }}
+              </button>
+            </th>
             <th>Estado</th>
             <th></th>
           </tr>

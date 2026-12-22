@@ -206,8 +206,16 @@ public sealed class Producto
     /// Se usa al registrar compras por caja, donde el costo real es el precio de la caja
     /// dividido por las unidades que trae.
     /// </summary>
-    public void ActualizarPreciosPorCompra(decimal costoUnitario, decimal? gananciaPorcentaje)
+    public void ActualizarPreciosPorCompra(
+        decimal costoUnitario,
+        decimal? gananciaPorcentaje,
+        int? unidadesPorCaja = null)
     {
+        if (unidadesPorCaja.HasValue)
+        {
+            DefinirUnidadesPorCaja(unidadesPorCaja);
+        }
+
         if (costoUnitario < 0 || costoUnitario > PrecioMaximo)
         {
             throw new BusinessRuleException(

@@ -36,6 +36,7 @@ export interface CrearCompraLineaPayload {
   cantidad: number;
   precioUnitario: number;
   esCaja: boolean;
+  unidadesPorCaja: number | null;
 }
 
 export interface CrearCompraPayload {

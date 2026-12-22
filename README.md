@@ -59,6 +59,8 @@ El usuario administrador inicial se crea únicamente si configurás `Seed:AdminU
 
 El frontend toma la URL de la API desde `src/environments/environment.ts` en desarrollo (`http://localhost:5164/api`) y desde `src/environments/environment.production.ts` en producción (`/api`, mismo origen). Además, en producción se puede sobrescribir sin recompilar editando `config.js` en `dist/despensa.web/browser/config.js` (`apiUrl`). Si apuntás a otro dominio, agregá ese origen a `connect-src` en la CSP de `src/index.html` o configurá la cabecera CSP desde el servidor/proxy.
 
+En producción la API sirve el frontend compilado desde su carpeta `wwwroot` (copiar el contenido de `src/Despensa.Web/dist/despensa.web/browser` a `src/Despensa.Api/wwwroot` antes de publicar, o dentro del publish final). Las rutas del SPA caen a `index.html` y las rutas `/api/*` desconocidas devuelven 404.
+
 Para crear migraciones nuevas (el manifiesto de herramientas locales ya está en el repo):
 
 ```powershell
@@ -87,8 +89,8 @@ Todos los endpoints requieren la cookie de sesión. Reglas principales:
 - El stock solo se define al crear el producto; editar el producto no lo modifica. Las ventas lo descuentan y las anulaciones lo reponen generando movimientos; el resto de los ajustes se hará desde el módulo Stock.
 - Los importes y cantidades usan `decimal`.
 - Cada producto puede guardar proveedor, precio de costo y código de proveedor (`CodigoProveedor`).
-- `UnidadesPorCaja` (opcional) indica cuántas unidades trae una caja (por ejemplo, alfajores de a 24). En la compra la línea se marca como caja por defecto (se puede desmarcar para comprar unidades sueltas): la cantidad se carga en cajas, el precio es por caja y el stock ingresa en unidades (cajas × unidades por caja). El detalle de la compra conserva cuántas cajas y cuántas unidades ingresaron.
-- En la pantalla de productos se puede ordenar por precio (menor/mayor) haciendo clic en la columna Precio.
+- `UnidadesPorCaja` (opcional) indica cuántas unidades trae una caja (por ejemplo, alfajores de a 24). En la compra, toda línea de producto por unidad muestra la opción **Compra por caja**: si el producto ya tiene unidades configuradas se precargan y la marca viene activada; si no, se pueden indicar las unidades de la caja en la misma línea y quedan guardadas en el producto al registrar la compra. Se puede desmarcar para comprar unidades sueltas. Con la caja marcada, la cantidad se carga en cajas, el precio es por caja y el stock ingresa en unidades (cajas × unidades por caja). El detalle de la compra conserva cuántas cajas y cuántas unidades ingresaron.
+- En la pantalla de productos se puede ordenar por precio o por stock (menor/mayor) haciendo clic en las columnas Precio o Stock.
 - Al crear/editar, el campo **Ganancia %** permite calcular automáticamente el precio de venta a partir del costo (y también recalcula el % si se modifica el precio con un costo cargado). El porcentaje se guarda en el producto (`GananciaPorcentaje`) y se usa para las compras por caja.
 - Al registrar una compra por caja se calcula el costo unitario (precio de la caja ÷ unidades por caja) y, si el producto tiene un margen de ganancia guardado, se actualiza su precio público por unidad. Ambos valores se pueden editar luego desde el catálogo.
 

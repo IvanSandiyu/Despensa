@@ -29,7 +29,8 @@ public sealed class CompraLinea
         Producto producto,
         decimal cantidad,
         decimal precioUnitario,
-        bool esCaja = false)
+        bool esCaja = false,
+        int? unidadesPorCaja = null)
     {
         if (producto is null)
         {
@@ -45,11 +46,21 @@ public sealed class CompraLinea
                 $"El producto '{producto.Nombre}' se vende por peso: no se puede comprar por caja.");
         }
 
-        if (esCaja && !producto.UnidadesPorCaja.HasValue)
+        var unidadesCaja = esCaja ? unidadesPorCaja ?? producto.UnidadesPorCaja : null;
+
+        if (esCaja && !unidadesCaja.HasValue)
         {
             throw new BusinessRuleException(
                 "compra_producto_sin_unidades_por_caja",
-                $"El producto '{producto.Nombre}' no tiene configuradas las unidades por caja.");
+                $"Indicá cuántas unidades trae la caja de '{producto.Nombre}'.");
+        }
+
+        if (unidadesCaja.HasValue &&
+            (unidadesCaja.Value <= 0 || unidadesCaja.Value > Producto.UnidadesPorCajaMaximas))
+        {
+            throw new BusinessRuleException(
+                "compra_unidades_por_caja_invalidas",
+                $"Las unidades por caja deben estar entre 1 y {Producto.UnidadesPorCajaMaximas:N0}.");
         }
 
         if (cantidad <= 0)
@@ -117,7 +128,7 @@ public sealed class CompraLinea
             PrecioUnitario = precioUnitario,
             Cantidad = cantidad,
             EsCaja = esCaja,
-            UnidadesPorCaja = esCaja ? producto.UnidadesPorCaja : null,
+            UnidadesPorCaja = unidadesCaja,
             Subtotal = Math.Round(precioUnitario * cantidad, 2, MidpointRounding.AwayFromZero)
         };
     }

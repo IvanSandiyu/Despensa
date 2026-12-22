@@ -68,7 +68,12 @@ public sealed class CrearCompraHandler
                     $"El producto con identificador '{linea.ProductoId}' no existe.");
             }
 
-            items.Add(new Compra.Item(producto, linea.Cantidad, linea.PrecioUnitario, linea.EsCaja));
+            items.Add(new Compra.Item(
+                producto,
+                linea.Cantidad,
+                linea.PrecioUnitario,
+                linea.EsCaja,
+                linea.UnidadesPorCaja));
         }
 
         // El total, los subtotales y el nombre de cada producto se calculan del lado del servidor.
@@ -86,7 +91,8 @@ public sealed class CrearCompraHandler
             var producto = productosPorId[linea.ProductoId];
             producto.ActualizarPreciosPorCompra(
                 linea.PrecioUnitario / linea.UnidadesPorCaja.Value,
-                producto.CalcularMargen());
+                producto.CalcularMargen(),
+                linea.UnidadesPorCaja.Value);
         }
 
         if (command.RecibirAhora)

@@ -67,6 +67,14 @@ public sealed class CrearCompraValidator : AbstractValidator<CrearCompraCommand>
                         }
                     }
 
+                    if (linea.UnidadesPorCaja.HasValue &&
+                        (linea.UnidadesPorCaja.Value <= 0 ||
+                         linea.UnidadesPorCaja.Value > Producto.UnidadesPorCajaMaximas))
+                    {
+                        context.AddFailure(
+                            $"Las unidades por caja deben estar entre 1 y {Producto.UnidadesPorCajaMaximas:N0}.");
+                    }
+
                     if (linea.PrecioUnitario <= 0)
                     {
                         context.AddFailure("El precio unitario de compra debe ser mayor a cero.");

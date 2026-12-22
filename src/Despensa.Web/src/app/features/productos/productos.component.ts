@@ -28,7 +28,7 @@ interface FormularioProducto {
   gananciaPorcentaje: number | null;
 }
 
-type OrdenPrecio = 'ninguno' | 'asc' | 'desc';
+type OrdenColumna = 'ninguno' | 'asc' | 'desc';
 
 @Component({
   selector: 'app-productos',
@@ -49,7 +49,8 @@ export class ProductosComponent implements OnInit {
   busqueda = '';
   categoria = 'Todas';
   soloBajoStock = false;
-  ordenPrecio: OrdenPrecio = 'ninguno';
+  ordenPrecio: OrdenColumna = 'ninguno';
+  ordenStock: OrdenColumna = 'ninguno';
 
   cargando = false;
   errorCarga = '';
@@ -95,6 +96,14 @@ export class ProductosComponent implements OnInit {
 
     if (this.ordenPrecio === 'desc') {
       return [...filtrados].sort((a, b) => b.precio - a.precio);
+    }
+
+    if (this.ordenStock === 'asc') {
+      return [...filtrados].sort((a, b) => a.stock - b.stock);
+    }
+
+    if (this.ordenStock === 'desc') {
+      return [...filtrados].sort((a, b) => b.stock - a.stock);
     }
 
     return filtrados;
@@ -148,25 +157,41 @@ export class ProductosComponent implements OnInit {
   }
 
   alternarOrdenPrecio(): void {
-    if (this.ordenPrecio === 'ninguno') {
-      this.ordenPrecio = 'asc';
-      return;
-    }
-
-    if (this.ordenPrecio === 'asc') {
-      this.ordenPrecio = 'desc';
-      return;
-    }
-
-    this.ordenPrecio = 'ninguno';
+    this.ordenStock = 'ninguno';
+    this.ordenPrecio = this.siguienteOrden(this.ordenPrecio);
   }
 
   indicadorOrdenPrecio(): string {
-    if (this.ordenPrecio === 'asc') {
+    return this.indicadorOrden(this.ordenPrecio);
+  }
+
+  alternarOrdenStock(): void {
+    this.ordenPrecio = 'ninguno';
+    this.ordenStock = this.siguienteOrden(this.ordenStock);
+  }
+
+  indicadorOrdenStock(): string {
+    return this.indicadorOrden(this.ordenStock);
+  }
+
+  private siguienteOrden(actual: OrdenColumna): OrdenColumna {
+    if (actual === 'ninguno') {
+      return 'asc';
+    }
+
+    if (actual === 'asc') {
+      return 'desc';
+    }
+
+    return 'ninguno';
+  }
+
+  private indicadorOrden(orden: OrdenColumna): string {
+    if (orden === 'asc') {
       return ' ↑';
     }
 
-    if (this.ordenPrecio === 'desc') {
+    if (orden === 'desc') {
       return ' ↓';
     }
 

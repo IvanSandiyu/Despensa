@@ -196,6 +196,60 @@ public class ComprasHandlersTests
     }
 
     [Fact]
+    public async Task CrearCompra_RecibirAhora_CajaConUnidadesEnLinea_ActualizaProducto()
+    {
+        var proveedor = Proveedor.Crear("Distribuidora Norte");
+        var alfajor = Producto.Crear(
+            "Alfajor triple",
+            null,
+            "Almacén",
+            1000m,
+            TipoVenta.Unidad,
+            0m,
+            0m,
+            precioCosto: 500m,
+            gananciaPorcentaje: 30m);
+        ConfigurarProveedor(proveedor);
+        ConfigurarProductos(alfajor);
+        var handler = new CrearCompraHandler(
+            _compraRepository,
+            _proveedorRepository,
+            _productoRepository,
+            _movimientoStockRepository,
+            _unitOfWork,
+            new CrearCompraValidator());
+
+        var resultado = await handler.HandleAsync(new CrearCompraCommand(
+            proveedor.Id,
+            null,
+            new List<CrearCompraLinea>
+            {
+                new(alfajor.Id, 2m, 1200m, EsCaja: true, UnidadesPorCaja: 24)
+            },
+            RecibirAhora: true));
+
+        Assert.Equal(2400m, resultado.Total);
+        Assert.Equal(48m, resultado.CantidadItems);
+        Assert.Equal(48m, alfajor.StockActual);
+        Assert.Equal(24, alfajor.UnidadesPorCaja);
+        Assert.Equal(50m, alfajor.PrecioCosto);
+        Assert.Equal(65m, alfajor.PrecioVenta);
+        Assert.Equal(30m, alfajor.GananciaPorcentaje);
+
+        var linea = Assert.Single(resultado.Lineas);
+        Assert.True(linea.EsCaja);
+        Assert.Equal(24, linea.UnidadesPorCaja);
+        Assert.Equal(48m, linea.CantidadEnUnidades);
+
+        await _movimientoStockRepository.Received(1).AgregarAsync(
+            Arg.Is<MovimientoStock>(movimiento =>
+                movimiento.ProductoId == alfajor.Id &&
+                movimiento.Cantidad == 48m &&
+                movimiento.CompraId == resultado.Id),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public async Task CrearCompra_ConProveedorInactivo_LanzaExcepcionYNoGuarda()
     {
         var proveedor = Proveedor.Crear("Distribuidora Norte");
