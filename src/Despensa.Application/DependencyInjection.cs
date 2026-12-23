@@ -25,6 +25,9 @@ using Despensa.Application.Proveedores.CrearProveedor;
 using Despensa.Application.Proveedores.ObtenerProveedorPorId;
 using Despensa.Application.Proveedores.ObtenerProveedores;
 using Despensa.Application.Reportes.ObtenerResumenNegocio;
+using Despensa.Application.Stock.ObtenerMovimientosStock;
+using Despensa.Application.Stock.ObtenerResumenStock;
+using Despensa.Application.Stock.RegistrarAjusteStock;
 using Despensa.Application.Ventas.AnularVenta;
 using Despensa.Application.Ventas.CrearVenta;
 using Despensa.Application.Ventas.ObtenerVentaPorId;
@@ -38,6 +41,8 @@ public static class DependencyInjection
 {
     public static IServiceCollection AddApplication(this IServiceCollection services)
     {
+        services.AddSingleton(TimeProvider.System);
+
         services.AddScoped<IniciarSesionHandler>();
         services.AddScoped<IValidator<IniciarSesionCommand>, IniciarSesionValidator>();
 
@@ -114,6 +119,12 @@ public static class DependencyInjection
 
         services.AddScoped<ObtenerComprasHandler>();
         services.AddScoped<ObtenerCompraPorIdHandler>();
+
+        // Stock
+        services.AddScoped<RegistrarAjusteStockHandler>();
+        services.AddScoped<IValidator<RegistrarAjusteStockCommand>, RegistrarAjusteStockValidator>();
+        services.AddScoped<ObtenerMovimientosStockHandler>();
+        services.AddScoped<ObtenerResumenStockHandler>();
 
         return services;
     }

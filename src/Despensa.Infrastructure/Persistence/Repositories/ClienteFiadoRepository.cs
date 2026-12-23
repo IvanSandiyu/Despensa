@@ -21,6 +21,25 @@ public sealed class ClienteFiadoRepository : IClienteFiadoRepository
             .ToListAsync(cancellationToken);
     }
 
+    public async Task<IReadOnlyList<ClienteFiado>> ListarPaginadoAsync(
+        int pagina,
+        int tamanoPagina,
+        CancellationToken cancellationToken = default)
+    {
+        return await _dbContext.ClientesFiado
+            .AsNoTracking()
+            .OrderBy(x => x.Nombre)
+            .ThenBy(x => x.Id)
+            .Skip((pagina - 1) * tamanoPagina)
+            .Take(tamanoPagina)
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<int> ContarAsync(CancellationToken cancellationToken = default)
+    {
+        return await _dbContext.ClientesFiado.AsNoTracking().CountAsync(cancellationToken);
+    }
+
     public async Task<ClienteFiado?> ObtenerPorIdAsync(Guid id, CancellationToken cancellationToken = default)
     {
         return await _dbContext.ClientesFiado.FirstOrDefaultAsync(x => x.Id == id, cancellationToken);

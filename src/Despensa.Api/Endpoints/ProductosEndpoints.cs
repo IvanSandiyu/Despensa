@@ -26,12 +26,24 @@ public static class ProductosEndpoints
                 [FromQuery] string? busqueda,
                 [FromQuery] string? categoria,
                 [FromQuery] bool? soloBajoStock,
+                [FromQuery] int? pagina,
+                [FromQuery] int? tamanoPagina,
                 ObtenerProductosHandler handler,
                 CancellationToken cancellationToken) =>
             {
-                var productos = await handler.HandleAsync(
-                    new ObtenerProductosQuery(busqueda, categoria, soloBajoStock ?? false),
-                    cancellationToken);
+                var query = new ObtenerProductosQuery(busqueda, categoria, soloBajoStock ?? false);
+
+                if (pagina.HasValue || tamanoPagina.HasValue)
+                {
+                    var paginado = await handler.HandlePaginadoAsync(
+                        query,
+                        pagina,
+                        tamanoPagina,
+                        cancellationToken);
+                    return Results.Ok(paginado);
+                }
+
+                var productos = await handler.HandleAsync(query, cancellationToken);
                 return Results.Ok(productos);
             })
             .WithName("ListarProductos");

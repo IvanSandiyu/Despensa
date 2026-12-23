@@ -23,6 +23,26 @@ public sealed class VentaRepository : IVentaRepository
             .ToListAsync(cancellationToken);
     }
 
+    public async Task<IReadOnlyList<Venta>> ListarPaginadoAsync(
+        int pagina,
+        int tamanoPagina,
+        CancellationToken cancellationToken = default)
+    {
+        return await _dbContext.Ventas
+            .AsNoTracking()
+            .Include(x => x.Lineas)
+            .OrderByDescending(x => x.FechaUtc)
+            .ThenByDescending(x => x.Numero)
+            .Skip((pagina - 1) * tamanoPagina)
+            .Take(tamanoPagina)
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<int> ContarAsync(CancellationToken cancellationToken = default)
+    {
+        return await _dbContext.Ventas.AsNoTracking().CountAsync(cancellationToken);
+    }
+
     public async Task<Venta?> ObtenerPorIdAsync(Guid id, CancellationToken cancellationToken = default)
     {
         return await _dbContext.Ventas

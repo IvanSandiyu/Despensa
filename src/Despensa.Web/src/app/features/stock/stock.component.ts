@@ -1,18 +1,17 @@
 import { DatePipe, DecimalPipe } from '@angular/common';
-import { Component } from '@angular/core';
+import { Component, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { ProductoApi, ProductosService } from '../../core/productos.service';
 import {
-  MOVIMIENTOS_STOCK,
-  MovimientoStock,
-  PRODUCTOS,
-  Producto,
-  TipoMovimiento,
-  esHoy
-} from '../../core/mock-data';
+  MovimientoStockApi,
+  ResumenStockApi,
+  StockService,
+  TipoMovimientoStock
+} from '../../core/stock.service';
 
 interface FormularioMovimiento {
-  productoId: number;
-  tipo: TipoMovimiento;
+  productoId: string;
+  tipo: TipoMovimientoStock;
   cantidad: number | null;
   motivo: string;
 }
@@ -23,67 +22,160 @@ interface FormularioMovimiento {
   templateUrl: './stock.component.html',
   styleUrl: './stock.component.scss'
 })
-export class StockComponent {
-  productos: Producto[] = PRODUCTOS.map((producto) => ({ ...producto }));
-  movimientos: MovimientoStock[] = MOVIMIENTOS_STOCK.map((movimiento) => ({ ...movimiento }));
+export class StockComponent implements OnInit {
+  private readonly stockService = inject(StockService);
+  private readonly productosService = inject(ProductosService);
+
+  readonly tamanoPagina = 25;
+
+  productos: ProductoApi[] = [];
+  movimientos: MovimientoStockApi[] = [];
+  resumen: ResumenStockApi = {
+    movimientosHoy: 0,
+    entradasHoy: 0,
+    salidasHoy: 0
+  };
 
   busqueda = '';
-  tipo: 'Todos' | TipoMovimiento = 'Todos';
+  tipo: TipoMovimientoStock | 'Todos' = 'Todos';
+  pagina = 1;
+  total = 0;
+  totalPaginas = 1;
+
+  cargando = false;
+  cargandoMovimientos = false;
+  errorCarga = '';
+  errorOperacion = '';
 
   modalAbierto = false;
+  guardando = false;
   formulario: FormularioMovimiento = this.formularioVacio();
 
   toast = '';
   private toastTimer: ReturnType<typeof setTimeout> | null = null;
+  private busquedaTimer: ReturnType<typeof setTimeout> | null = null;
 
-  get alertas(): Producto[] {
-    return this.productos.filter((producto) => producto.stock <= producto.stockMinimo);
+  async ngOnInit(): Promise<void> {
+    await this.cargar();
   }
 
-  get movimientosFiltrados(): MovimientoStock[] {
-    const termino = this.busqueda.trim().toLowerCase();
-
-    return this.movimientos.filter((movimiento) => {
-      const coincideTexto =
-        termino.length === 0 || movimiento.producto.toLowerCase().includes(termino);
-      const coincideTipo = this.tipo === 'Todos' || movimiento.tipo === this.tipo;
-      return coincideTexto && coincideTipo;
-    });
+  get productosActivos(): ProductoApi[] {
+    return this.productos.filter((producto) => producto.activo);
   }
 
-  get movimientosHoy(): number {
-    return this.movimientos.filter((movimiento) => esHoy(movimiento.fecha)).length;
-  }
-
-  get entradasHoy(): number {
-    return this.movimientos
-      .filter((movimiento) => movimiento.tipo === 'Entrada' && esHoy(movimiento.fecha))
-      .reduce((total, movimiento) => total + movimiento.cantidad, 0);
-  }
-
-  get salidasHoy(): number {
-    return this.movimientos
-      .filter((movimiento) => movimiento.tipo === 'Salida' && esHoy(movimiento.fecha))
-      .reduce((total, movimiento) => total + movimiento.cantidad, 0);
+  get alertas(): ProductoApi[] {
+    return this.productosActivos
+      .filter((producto) => producto.stock <= producto.stockMinimo)
+      .sort((a, b) => a.stock - b.stock || a.nombre.localeCompare(b.nombre));
   }
 
   get formularioValido(): boolean {
-    return (this.formulario.cantidad ?? 0) > 0 && this.formulario.productoId > 0;
+    const cantidad = this.formulario.cantidad;
+    if (
+      !this.formulario.productoId ||
+      cantidad === null ||
+      cantidad === undefined ||
+      !Number.isFinite(Number(cantidad))
+    ) {
+      return false;
+    }
+
+    const valor = Number(cantidad);
+    return this.formulario.tipo === 'Conteo' ? valor >= 0 : valor > 0;
   }
 
-  get productoSeleccionado(): Producto | undefined {
-    return this.productos.find((producto) => producto.id === this.formulario.productoId);
+  get productoSeleccionado(): ProductoApi | undefined {
+    return this.productosActivos.find(
+      (producto) => producto.id === this.formulario.productoId
+    );
+  }
+
+  get rangoVisible(): string {
+    if (this.total === 0) {
+      return 'Sin movimientos';
+    }
+
+    const desde = (this.pagina - 1) * this.tamanoPagina + 1;
+    const hasta = Math.min(this.pagina * this.tamanoPagina, this.total);
+    return `${desde}-${hasta} de ${this.total}`;
+  }
+
+  async cargar(): Promise<void> {
+    this.cargando = true;
+    this.errorCarga = '';
+
+    try {
+      const [productos, resumen, pagina] = await Promise.all([
+        this.productosService.listar(),
+        this.stockService.obtenerResumen(),
+        this.stockService.listarMovimientos(this.consultaMovimientos())
+      ]);
+
+      this.productos = productos;
+      this.resumen = resumen;
+      this.aplicarPagina(pagina);
+      this.sincronizarFormulario();
+    } catch (error) {
+      this.errorCarga = this.mensajeError(error);
+    } finally {
+      this.cargando = false;
+    }
+  }
+
+  async cargarMovimientos(): Promise<void> {
+    this.cargandoMovimientos = true;
+    this.errorCarga = '';
+
+    try {
+      const pagina = await this.stockService.listarMovimientos(this.consultaMovimientos());
+      this.aplicarPagina(pagina);
+    } catch (error) {
+      this.errorCarga = this.mensajeError(error);
+    } finally {
+      this.cargandoMovimientos = false;
+    }
+  }
+
+  onBusquedaCambiada(): void {
+    if (this.busquedaTimer) {
+      clearTimeout(this.busquedaTimer);
+    }
+
+    this.busquedaTimer = setTimeout(() => {
+      this.pagina = 1;
+      void this.cargarMovimientos();
+    }, 300);
+  }
+
+  onTipoCambiado(): void {
+    this.pagina = 1;
+    void this.cargarMovimientos();
+  }
+
+  irAPagina(pagina: number): void {
+    if (pagina < 1 || pagina > this.totalPaginas || pagina === this.pagina) {
+      return;
+    }
+
+    this.pagina = pagina;
+    void this.cargarMovimientos();
   }
 
   abrirNuevo(): void {
+    this.errorOperacion = '';
     this.formulario = this.formularioVacio();
+    const producto = this.productosActivos[0];
+    if (producto) {
+      this.formulario.productoId = producto.id;
+    }
     this.modalAbierto = true;
   }
 
-  reponer(producto: Producto): void {
+  reponer(producto: ProductoApi): void {
     // Se repone hasta el doble del stock mínimo para salir de la alerta.
     const objetivo = producto.stockMinimo * 2;
     const faltante = Math.max(objetivo - producto.stock, 1);
+    this.errorOperacion = '';
     this.formulario = {
       productoId: producto.id,
       tipo: 'Entrada',
@@ -94,69 +186,107 @@ export class StockComponent {
   }
 
   cerrarModal(): void {
+    if (this.guardando) {
+      return;
+    }
     this.modalAbierto = false;
+    this.errorOperacion = '';
   }
 
-  guardar(): void {
-    if (!this.formularioValido) {
+  async guardar(): Promise<void> {
+    if (!this.formularioValido || this.guardando) {
       return;
     }
 
-    const producto = this.productos.find((item) => item.id === this.formulario.productoId);
-    if (!producto) {
-      return;
-    }
+    this.guardando = true;
+    this.errorOperacion = '';
 
-    const cantidad = Number(this.formulario.cantidad);
-
-    this.productos = this.productos.map((item) => {
-      if (item.id !== producto.id) {
-        return item;
-      }
-
-      let stock = item.stock;
-      if (this.formulario.tipo === 'Entrada') {
-        stock = item.stock + cantidad;
-      } else if (this.formulario.tipo === 'Salida') {
-        stock = Math.max(0, item.stock - cantidad);
-      } else {
-        stock = cantidad;
-      }
-
-      return { ...item, stock: Math.round(stock * 100) / 100 };
-    });
-
-    this.movimientos = [
-      {
-        id: Date.now(),
-        fecha: new Date().toISOString(),
-        producto: producto.nombre,
+    try {
+      const movimiento = await this.stockService.registrarAjuste({
+        productoId: this.formulario.productoId,
         tipo: this.formulario.tipo,
-        cantidad,
-        motivo: this.formulario.motivo.trim() || 'Sin detalle',
-        usuario: 'Administrador'
-      },
-      ...this.movimientos
-    ];
+        cantidad: Number(this.formulario.cantidad),
+        motivo: this.formulario.motivo.trim() || null
+      });
 
-    this.modalAbierto = false;
-    this.mostrarToast(`Movimiento de ${this.formulario.tipo.toLowerCase()} registrado.`);
+      this.modalAbierto = false;
+      this.pagina = 1;
+      await this.cargar();
+      this.mostrarToast(
+        `${this.etiquetaTipo(movimiento.tipo)} de stock registrada para ${movimiento.producto}.`
+      );
+    } catch (error) {
+      this.errorOperacion = this.mensajeError(error);
+    } finally {
+      this.guardando = false;
+    }
   }
 
-  porcentajeStock(producto: Producto): number {
+  porcentajeStock(producto: ProductoApi): number {
     if (producto.stockMinimo <= 0) {
       return 100;
     }
     return Math.min(100, Math.round((producto.stock / producto.stockMinimo) * 100));
   }
 
+  etiquetaTipo(tipo: TipoMovimientoStock): string {
+    switch (tipo) {
+      case 'Entrada':
+        return 'Entrada';
+      case 'Salida':
+        return 'Salida';
+      case 'Merma':
+        return 'Merma';
+      case 'Conteo':
+        return 'Conteo';
+    }
+  }
+
+  private consultaMovimientos() {
+    return {
+      busqueda: this.busqueda,
+      tipo: this.tipo,
+      pagina: this.pagina,
+      tamanoPagina: this.tamanoPagina
+    };
+  }
+
+  private aplicarPagina(pagina: {
+    items: MovimientoStockApi[];
+    total: number;
+    pagina: number;
+    totalPaginas: number;
+  }): void {
+    this.movimientos = pagina.items;
+    this.total = pagina.total;
+    this.pagina = pagina.pagina;
+    this.totalPaginas = Math.max(1, pagina.totalPaginas);
+  }
+
+  private sincronizarFormulario(): void {
+    if (
+      this.formulario.productoId &&
+      !this.productosActivos.some((producto) => producto.id === this.formulario.productoId)
+    ) {
+      this.formulario.productoId = '';
+    }
+
+    if (!this.formulario.productoId) {
+      this.formulario.productoId = this.productosActivos[0]?.id ?? '';
+    }
+  }
+
   private formularioVacio(): FormularioMovimiento {
     return {
-      productoId: PRODUCTOS[0]?.id ?? 0,
+      productoId: '',
       tipo: 'Entrada',
       cantidad: null,
       motivo: ''
     };
+  }
+
+  private mensajeError(error: unknown): string {
+    return error instanceof Error ? error.message : 'Ocurrió un error inesperado.';
   }
 
   private mostrarToast(mensaje: string): void {
@@ -166,6 +296,6 @@ export class StockComponent {
     }
     this.toastTimer = setTimeout(() => {
       this.toast = '';
-    }, 2600);
+    }, 2800);
   }
 }

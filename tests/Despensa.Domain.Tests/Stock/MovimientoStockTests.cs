@@ -121,6 +121,40 @@ public class MovimientoStockTests
     }
 
     [Fact]
+    public void Crear_AjusteConStockFinalCero_EsValido()
+    {
+        var movimiento = MovimientoStock.Crear(
+            Guid.NewGuid(),
+            TipoMovimientoStock.Ajuste,
+            0m,
+            "Conteo físico");
+
+        Assert.Equal(TipoMovimientoStock.Ajuste, movimiento.Tipo);
+        Assert.Equal(0m, movimiento.Cantidad);
+    }
+
+    [Fact]
+    public void Crear_AjusteConStockFinalNegativo_LanzaExcepcionDeNegocio()
+    {
+        AssertBusinessRule(
+            () => MovimientoStock.Crear(Guid.NewGuid(), TipoMovimientoStock.Ajuste, -1m, "Conteo físico"),
+            "stock_cantidad_invalida");
+    }
+
+    [Fact]
+    public void Crear_ConMerma_EsValido()
+    {
+        var movimiento = MovimientoStock.Crear(
+            Guid.NewGuid(),
+            TipoMovimientoStock.Merma,
+            1.5m,
+            "Producto vencido");
+
+        Assert.Equal(TipoMovimientoStock.Merma, movimiento.Tipo);
+        Assert.Equal(1.5m, movimiento.Cantidad);
+    }
+
+    [Fact]
     public void Crear_ConMotivoDemasiadoLargo_LanzaExcepcionDeNegocio()
     {
         var motivo = new string('x', MovimientoStock.MotivoMaxLength + 1);

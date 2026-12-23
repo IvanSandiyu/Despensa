@@ -10,6 +10,20 @@ public interface IProductoRepository
         bool soloBajoStock,
         CancellationToken cancellationToken = default);
 
+    Task<IReadOnlyList<Producto>> ListarPaginadoAsync(
+        string? busqueda,
+        string? categoria,
+        bool soloBajoStock,
+        int pagina,
+        int tamanoPagina,
+        CancellationToken cancellationToken = default);
+
+    Task<int> ContarAsync(
+        string? busqueda,
+        string? categoria,
+        bool soloBajoStock,
+        CancellationToken cancellationToken = default);
+
     Task<Producto?> ObtenerPorIdAsync(Guid id, CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<Producto>> ObtenerPorIdsAsync(

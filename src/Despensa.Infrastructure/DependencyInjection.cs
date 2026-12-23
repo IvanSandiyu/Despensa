@@ -63,6 +63,7 @@ public static class DependencyInjection
         services.AddScoped<IMovimientoFiadoRepository, MovimientoFiadoRepository>();
         services.AddScoped<IProveedorRepository, ProveedorRepository>();
         services.AddScoped<ICompraRepository, CompraRepository>();
+        services.AddScoped<IResumenNegocioRepository, ResumenNegocioRepository>();
         services.AddScoped<IUnitOfWork>(sp => sp.GetRequiredService<DespensaDbContext>());
         services.AddScoped<IPasswordHasher, BcryptPasswordHasher>();
         services.AddScoped<IJwtTokenGenerator, JwtTokenGenerator>();

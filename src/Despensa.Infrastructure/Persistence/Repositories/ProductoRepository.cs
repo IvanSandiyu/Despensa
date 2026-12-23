@@ -19,9 +19,45 @@ public sealed class ProductoRepository : IProductoRepository
         bool soloBajoStock,
         CancellationToken cancellationToken = default)
     {
-        IQueryable<Producto> query = _dbContext.Productos
-            .AsNoTracking()
-            .Include(x => x.Proveedor);
+        return await ConstruirConsulta(busqueda, categoria, soloBajoStock)
+            .Include(x => x.Proveedor)
+            .OrderBy(x => x.Nombre)
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<Producto>> ListarPaginadoAsync(
+        string? busqueda,
+        string? categoria,
+        bool soloBajoStock,
+        int pagina,
+        int tamanoPagina,
+        CancellationToken cancellationToken = default)
+    {
+        return await ConstruirConsulta(busqueda, categoria, soloBajoStock)
+            .Include(x => x.Proveedor)
+            .OrderBy(x => x.Nombre)
+            .ThenBy(x => x.Id)
+            .Skip((pagina - 1) * tamanoPagina)
+            .Take(tamanoPagina)
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<int> ContarAsync(
+        string? busqueda,
+        string? categoria,
+        bool soloBajoStock,
+        CancellationToken cancellationToken = default)
+    {
+        return await ConstruirConsulta(busqueda, categoria, soloBajoStock)
+            .CountAsync(cancellationToken);
+    }
+
+    private IQueryable<Producto> ConstruirConsulta(
+        string? busqueda,
+        string? categoria,
+        bool soloBajoStock)
+    {
+        IQueryable<Producto> query = _dbContext.Productos.AsNoTracking();
 
         if (!string.IsNullOrWhiteSpace(busqueda))
         {
@@ -42,9 +78,7 @@ public sealed class ProductoRepository : IProductoRepository
             query = query.Where(x => x.StockActual <= x.StockMinimo);
         }
 
-        return await query
-            .OrderBy(x => x.Nombre)
-            .ToListAsync(cancellationToken);
+        return query;
     }
 
     public async Task<Producto?> ObtenerPorIdAsync(Guid id, CancellationToken cancellationToken = default)

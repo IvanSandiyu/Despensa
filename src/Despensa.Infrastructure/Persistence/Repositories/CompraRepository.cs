@@ -23,6 +23,26 @@ public sealed class CompraRepository : ICompraRepository
             .ToListAsync(cancellationToken);
     }
 
+    public async Task<IReadOnlyList<Compra>> ListarPaginadoAsync(
+        int pagina,
+        int tamanoPagina,
+        CancellationToken cancellationToken = default)
+    {
+        return await _dbContext.Compras
+            .AsNoTracking()
+            .Include(x => x.Lineas)
+            .OrderByDescending(x => x.FechaUtc)
+            .ThenByDescending(x => x.Numero)
+            .Skip((pagina - 1) * tamanoPagina)
+            .Take(tamanoPagina)
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<int> ContarAsync(CancellationToken cancellationToken = default)
+    {
+        return await _dbContext.Compras.AsNoTracking().CountAsync(cancellationToken);
+    }
+
     public async Task<Compra?> ObtenerPorIdAsync(Guid id, CancellationToken cancellationToken = default)
     {
         return await _dbContext.Compras

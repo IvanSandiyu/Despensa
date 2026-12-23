@@ -245,6 +245,29 @@ public class ImportarProductosExcelHandlerTests
             return Task.FromResult<IReadOnlyList<Proveedor>>(Proveedores.ToList());
         }
 
+        public Task<IReadOnlyList<Proveedor>> ListarPaginadoAsync(
+            int pagina,
+            int tamanoPagina,
+            CancellationToken cancellationToken = default)
+        {
+            return Task.FromResult<IReadOnlyList<Proveedor>>(
+                Proveedores.Skip((pagina - 1) * tamanoPagina).Take(tamanoPagina).ToList());
+        }
+
+        public Task<int> ContarAsync(CancellationToken cancellationToken = default)
+        {
+            return Task.FromResult(Proveedores.Count);
+        }
+
+        public Task<IReadOnlyList<Proveedor>> ObtenerPorIdsAsync(
+            IEnumerable<Guid> ids,
+            CancellationToken cancellationToken = default)
+        {
+            var solicitados = ids.ToHashSet();
+            return Task.FromResult<IReadOnlyList<Proveedor>>(
+                Proveedores.Where(proveedor => solicitados.Contains(proveedor.Id)).ToList());
+        }
+
         public Task<Proveedor?> ObtenerPorIdAsync(Guid id, CancellationToken cancellationToken = default)
         {
             return Task.FromResult(Proveedores.FirstOrDefault(proveedor => proveedor.Id == id));
@@ -278,6 +301,27 @@ public class ImportarProductosExcelHandlerTests
             CancellationToken cancellationToken = default)
         {
             return Task.FromResult<IReadOnlyList<Producto>>(Productos.ToList());
+        }
+
+        public Task<IReadOnlyList<Producto>> ListarPaginadoAsync(
+            string? busqueda,
+            string? categoria,
+            bool soloBajoStock,
+            int pagina,
+            int tamanoPagina,
+            CancellationToken cancellationToken = default)
+        {
+            return Task.FromResult<IReadOnlyList<Producto>>(
+                Productos.Skip((pagina - 1) * tamanoPagina).Take(tamanoPagina).ToList());
+        }
+
+        public Task<int> ContarAsync(
+            string? busqueda,
+            string? categoria,
+            bool soloBajoStock,
+            CancellationToken cancellationToken = default)
+        {
+            return Task.FromResult(Productos.Count);
         }
 
         public Task<Producto?> ObtenerPorIdAsync(Guid id, CancellationToken cancellationToken = default)

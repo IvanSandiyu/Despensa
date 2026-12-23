@@ -17,9 +17,17 @@ public static class ProveedoresEndpoints
             .RequireAuthorization();
 
         group.MapGet("", async (
+                [FromQuery] int? pagina,
+                [FromQuery] int? tamanoPagina,
                 ObtenerProveedoresHandler handler,
                 CancellationToken cancellationToken) =>
             {
+                if (pagina.HasValue || tamanoPagina.HasValue)
+                {
+                    var paginado = await handler.HandlePaginadoAsync(pagina, tamanoPagina, cancellationToken);
+                    return Results.Ok(paginado);
+                }
+
                 var proveedores = await handler.HandleAsync(new ObtenerProveedoresQuery(), cancellationToken);
                 return Results.Ok(proveedores);
             })

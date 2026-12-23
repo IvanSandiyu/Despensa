@@ -3,33 +3,46 @@
     <div>
       <h2>Movimientos de stock</h2>
       <p>
-        El stock se lleva por movimientos: entradas, salidas y ajustes por conteo. Cada
+        El stock se lleva por movimientos: entradas, salidas, mermas y conteos. Cada
         movimiento queda registrado con su motivo.
       </p>
     </div>
 
     <div class="page-actions">
-      <button class="btn btn-primary" type="button" (click)="abrirNuevo()">
+      <button
+        class="btn btn-primary"
+        type="button"
+        [disabled]="cargando || productosActivos.length === 0"
+        (click)="abrirNuevo()">
         + Registrar movimiento
       </button>
     </div>
   </div>
 
+  @if (errorCarga && !modalAbierto) {
+    <div class="load-error" role="alert">
+      <span>{{ errorCarga }}</span>
+      <button class="btn btn-ghost btn-sm" type="button" (click)="cargar()">
+        Reintentar
+      </button>
+    </div>
+  }
+
   <div class="stat-grid">
     <div class="stat-card">
       <span class="stat-label">Movimientos de hoy</span>
-      <span class="stat-value">{{ movimientosHoy }}</span>
-      <span class="stat-note">Entradas, salidas y ajustes</span>
+      <span class="stat-value">{{ resumen.movimientosHoy }}</span>
+      <span class="stat-note">Entradas, salidas, mermas y conteos</span>
     </div>
     <div class="stat-card">
       <span class="stat-label">Entradas de hoy</span>
-      <span class="stat-value">{{ entradasHoy | number: '1.0-2' }}</span>
+      <span class="stat-value">{{ resumen.entradasHoy | number: '1.0-3' }}</span>
       <span class="stat-note ok">Unidades ingresadas</span>
     </div>
     <div class="stat-card">
       <span class="stat-label">Salidas de hoy</span>
-      <span class="stat-value">{{ salidasHoy | number: '1.0-2' }}</span>
-      <span class="stat-note">Unidades egresadas</span>
+      <span class="stat-value">{{ resumen.salidasHoy | number: '1.0-3' }}</span>
+      <span class="stat-note">Unidades egresadas (incluye mermas)</span>
     </div>
     <div class="stat-card">
       <span class="stat-label">Alertas de stock</span>
@@ -55,16 +68,23 @@
           </svg>
           <input
             type="search"
-            placeholder="Buscar producto"
+            placeholder="Buscar producto o motivo"
             [(ngModel)]="busqueda"
+            (ngModelChange)="onBusquedaCambiada()"
             name="busqueda" />
         </label>
 
-        <select class="select" [(ngModel)]="tipo" name="tipo" aria-label="Tipo de movimiento">
+        <select
+          class="select"
+          [(ngModel)]="tipo"
+          (ngModelChange)="onTipoCambiado()"
+          name="tipo"
+          aria-label="Tipo de movimiento">
           <option value="Todos">Todos los tipos</option>
           <option value="Entrada">Entradas</option>
           <option value="Salida">Salidas</option>
-          <option value="Ajuste">Ajustes</option>
+          <option value="Merma">Mermas</option>
+          <option value="Conteo">Conteos</option>
         </select>
       </div>
 
@@ -77,55 +97,86 @@
               <th>Tipo</th>
               <th class="num">Cantidad</th>
               <th>Motivo</th>
-              <th>Usuario</th>
+              <th>Origen</th>
             </tr>
           </thead>
           <tbody>
-            @for (movimiento of movimientosFiltrados; track movimiento.id) {
-              <tr>
-                <td>
-                  {{ movimiento.fecha | date: 'dd/MM' }}
-                  <span class="sub">{{ movimiento.fecha | date: 'HH:mm' }}</span>
-                </td>
-                <td class="strong">{{ movimiento.producto }}</td>
-                <td>
-                  <span
-                    class="badge"
-                    [class.badge-ok]="movimiento.tipo === 'Entrada'"
-                    [class.badge-warn]="movimiento.tipo === 'Salida'"
-                    [class.badge-info]="movimiento.tipo === 'Ajuste'">
-                    {{ movimiento.tipo }}
-                  </span>
-                </td>
-                <td class="num">
-                  @if (movimiento.tipo === 'Entrada') {
-                    <span class="delta up">+{{ movimiento.cantidad | number: '1.0-2' }}</span>
-                  } @else if (movimiento.tipo === 'Salida') {
-                    <span class="delta down">−{{ movimiento.cantidad | number: '1.0-2' }}</span>
-                  } @else {
-                    <span class="delta neutral">{{ movimiento.cantidad | number: '1.0-2' }}</span>
-                  }
-                </td>
-                <td class="motivo">{{ movimiento.motivo }}</td>
-                <td>{{ movimiento.usuario }}</td>
-              </tr>
-            } @empty {
+            @if ((cargando || cargandoMovimientos) && movimientos.length === 0) {
               <tr>
                 <td colspan="6">
-                  <div class="empty-state">No hay movimientos que coincidan con el filtro.</div>
+                  <div class="empty-state">Cargando movimientos...</div>
                 </td>
               </tr>
+            } @else {
+              @for (movimiento of movimientos; track movimiento.id) {
+                <tr>
+                  <td>
+                    {{ movimiento.fechaUtc | date: 'dd/MM' }}
+                    <span class="sub">{{ movimiento.fechaUtc | date: 'HH:mm' }}</span>
+                  </td>
+                  <td class="strong">{{ movimiento.producto }}</td>
+                  <td>
+                    <span
+                      class="badge"
+                      [class.badge-ok]="movimiento.tipo === 'Entrada'"
+                      [class.badge-warn]="movimiento.tipo === 'Salida' || movimiento.tipo === 'Merma'"
+                      [class.badge-info]="movimiento.tipo === 'Conteo'">
+                      {{ movimiento.tipo }}
+                    </span>
+                  </td>
+                  <td class="num">
+                    @if (movimiento.tipo === 'Entrada') {
+                      <span class="delta up">+{{ movimiento.cantidad | number: '1.0-3' }}</span>
+                    } @else if (movimiento.tipo === 'Salida' || movimiento.tipo === 'Merma') {
+                      <span class="delta down">-{{ movimiento.cantidad | number: '1.0-3' }}</span>
+                    } @else {
+                      <span class="delta neutral">{{ movimiento.cantidad | number: '1.0-3' }}</span>
+                    }
+                  </td>
+                  <td class="motivo">{{ movimiento.motivo }}</td>
+                  <td>{{ movimiento.origen }}</td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="6">
+                    <div class="empty-state">No hay movimientos que coincidan con el filtro.</div>
+                  </td>
+                </tr>
+              }
             }
           </tbody>
         </table>
       </div>
+
+      @if (total > 0) {
+        <div class="pager">
+          <span class="pager-info">{{ rangoVisible }}</span>
+          <div class="pager-actions">
+            <button
+              class="btn btn-ghost btn-sm"
+              type="button"
+              [disabled]="pagina <= 1 || cargandoMovimientos"
+              (click)="irAPagina(pagina - 1)">
+              Anterior
+            </button>
+            <span class="pager-page">Página {{ pagina }} de {{ totalPaginas }}</span>
+            <button
+              class="btn btn-ghost btn-sm"
+              type="button"
+              [disabled]="pagina >= totalPaginas || cargandoMovimientos"
+              (click)="irAPagina(pagina + 1)">
+              Siguiente
+            </button>
+          </div>
+        </div>
+      }
     </section>
 
     <section class="card">
       <div class="card-head">
         <div>
           <h3 class="card-title">Reposición sugerida</h3>
-          <p class="card-subtitle">Productos en el mínimo o agotados.</p>
+          <p class="card-subtitle">Productos activos en el mínimo o agotados.</p>
         </div>
       </div>
 
@@ -138,15 +189,16 @@
               <div class="stock-head">
                 <span class="stock-name">{{ producto.nombre }}</span>
                 <span class="stock-count">
-                  {{ producto.stock | number: '1.0-2' }} / {{ producto.stockMinimo }}
+                  {{ producto.stock | number: '1.0-3' }} / {{ producto.stockMinimo | number: '1.0-3' }}
+                  {{ producto.tipoVenta === 'Peso' ? 'kg' : 'u.' }}
                 </span>
               </div>
-              <div class="progress" [class.danger]="producto.stock === 0" [class.warn]="producto.stock > 0">
+              <div class="progress" [class.danger]="producto.stock <= 0" [class.warn]="producto.stock > 0">
                 <span [style.width.%]="porcentajeStock(producto)"></span>
               </div>
               <div class="stock-foot">
                 <span class="stock-meta">
-                  {{ producto.stock === 0 ? 'Agotado' : 'Bajo el mínimo' }} · {{ producto.categoria }}
+                  {{ producto.stock <= 0 ? 'Agotado' : 'Bajo el mínimo' }} · {{ producto.categoria }}
                 </span>
                 <button class="btn btn-ghost btn-sm" type="button" (click)="reponer(producto)">
                   Reponer
@@ -170,18 +222,25 @@
             <p>El movimiento ajusta el stock del producto seleccionado.</p>
           </div>
           <button class="modal-close" type="button" aria-label="Cerrar" (click)="cerrarModal()">
-            ×
+            &times;
           </button>
         </div>
 
         <div class="modal-body">
+          @if (errorOperacion) {
+            <div class="load-error" role="alert">
+              <span>{{ errorOperacion }}</span>
+            </div>
+          }
+
           <div class="form-grid">
             <label class="form-field full">
               <span>Producto</span>
               <select name="producto" [(ngModel)]="formulario.productoId">
-                @for (producto of productos; track producto.id) {
+                <option value="" disabled>Seleccioná un producto</option>
+                @for (producto of productosActivos; track producto.id) {
                   <option [ngValue]="producto.id">
-                    {{ producto.nombre }} · {{ producto.stock | number: '1.0-2' }}
+                    {{ producto.nombre }} · {{ producto.stock | number: '1.0-3' }}
                     {{ producto.tipoVenta === 'Peso' ? 'kg' : 'u.' }}
                   </option>
                 }
@@ -193,17 +252,18 @@
               <select name="tipo" [(ngModel)]="formulario.tipo">
                 <option value="Entrada">Entrada</option>
                 <option value="Salida">Salida</option>
-                <option value="Ajuste">Ajuste</option>
+                <option value="Merma">Merma</option>
+                <option value="Conteo">Conteo</option>
               </select>
             </label>
 
             <label class="form-field">
-              <span>Cantidad</span>
+              <span>{{ formulario.tipo === 'Conteo' ? 'Stock final (conteo)' : 'Cantidad' }}</span>
               <input
                 type="number"
                 name="cantidad"
-                min="0"
-                step="0.01"
+                [min]="formulario.tipo === 'Conteo' ? 0 : 0.001"
+                step="0.001"
                 [(ngModel)]="formulario.cantidad"
                 placeholder="0" />
             </label>
@@ -213,29 +273,36 @@
               <input
                 type="text"
                 name="motivo"
+                maxlength="200"
                 [(ngModel)]="formulario.motivo"
-                placeholder="Ej.: reposición de stock, venta, conteo físico" />
+                placeholder="Ej.: reposición de stock, vencimiento, conteo físico" />
             </label>
           </div>
 
-          @if (formulario.tipo === 'Ajuste') {
-            <p class="form-error">
-              En un ajuste, la cantidad indicada pasa a ser el stock final del producto.
+          @if (formulario.tipo === 'Conteo') {
+            <p class="muted form-hint">
+              En un conteo, la cantidad indicada pasa a ser el stock final del producto.
+            </p>
+          } @else if (formulario.tipo === 'Merma') {
+            <p class="muted form-hint">
+              La merma descuenta stock como una salida por producto vencido, roto o perdido.
             </p>
           }
 
           @if (productoSeleccionado; as seleccionado) {
             <p class="muted form-hint">
-              Stock actual: {{ seleccionado.stock | number: '1.0-2' }}
+              Stock actual: {{ seleccionado.stock | number: '1.0-3' }}
               {{ seleccionado.tipoVenta === 'Peso' ? 'kg' : 'unidades' }}
             </p>
           }
         </div>
 
         <div class="modal-foot">
-          <button class="btn btn-ghost" type="button" (click)="cerrarModal()">Cancelar</button>
-          <button class="btn btn-primary" type="submit" [disabled]="!formularioValido">
-            Registrar
+          <button class="btn btn-ghost" type="button" [disabled]="guardando" (click)="cerrarModal()">
+            Cancelar
+          </button>
+          <button class="btn btn-primary" type="submit" [disabled]="!formularioValido || guardando">
+            {{ guardando ? 'Registrando...' : 'Registrar' }}
           </button>
         </div>
       </form>

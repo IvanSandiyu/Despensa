@@ -95,6 +95,43 @@ public class ProductoStockTests
     }
 
     [Fact]
+    public void AjustarStock_ConStockFinalValido_FijaElStockYActualizaFecha()
+    {
+        var producto = CrearProducto(stockInicial: 10m);
+        var antes = DateTime.UtcNow;
+
+        producto.AjustarStock(4.25m);
+        var despues = DateTime.UtcNow;
+
+        Assert.Equal(4.25m, producto.StockActual);
+        Assert.InRange(producto.FechaActualizacionUtc, antes, despues);
+    }
+
+    [Fact]
+    public void AjustarStock_ACero_EsValido()
+    {
+        var producto = CrearProducto(stockInicial: 10m);
+
+        producto.AjustarStock(0m);
+
+        Assert.Equal(0m, producto.StockActual);
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(1.2345)]
+    public void AjustarStock_ConValorInvalido_LanzaExcepcionYNoModificaStock(decimal nuevoStock)
+    {
+        var producto = CrearProducto(stockInicial: 10m);
+
+        AssertBusinessRule(
+            () => producto.AjustarStock(nuevoStock),
+            "producto_cantidad_invalida");
+
+        Assert.Equal(10m, producto.StockActual);
+    }
+
+    [Fact]
     public void ReponerStock_SuperandoElMaximo_LanzaExcepcionDeNegocio()
     {
         var producto = CrearProducto(stockInicial: Producto.CantidadMaxima);

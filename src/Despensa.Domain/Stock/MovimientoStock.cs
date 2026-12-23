@@ -54,14 +54,18 @@ public sealed class MovimientoStock
         {
             throw new BusinessRuleException(
                 "stock_movimiento_invalido",
-                "El tipo de movimiento de stock debe ser Entrada, Salida o Ajuste.");
+                "El tipo de movimiento de stock debe ser Entrada, Salida, Merma o Ajuste.");
         }
 
-        if (cantidad <= 0)
+        // En un ajuste por conteo la cantidad guardada es el stock final y puede ser cero.
+        var cantidadInvalida = tipo == TipoMovimientoStock.Ajuste ? cantidad < 0 : cantidad <= 0;
+        if (cantidadInvalida)
         {
             throw new BusinessRuleException(
                 "stock_cantidad_invalida",
-                "La cantidad del movimiento de stock debe ser mayor a cero.");
+                tipo == TipoMovimientoStock.Ajuste
+                    ? "El stock final del ajuste no puede ser negativo."
+                    : "La cantidad del movimiento de stock debe ser mayor a cero.");
         }
 
         if (cantidad > Producto.CantidadMaxima)

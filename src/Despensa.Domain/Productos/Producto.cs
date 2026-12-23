@@ -306,6 +306,16 @@ public sealed class Producto
     }
 
     /// <summary>
+    /// Fija el stock al valor contado físicamente (conteo de inventario).
+    /// Se acompaña con un movimiento de ajuste.
+    /// </summary>
+    public void AjustarStock(decimal nuevoStock)
+    {
+        StockActual = ValidarCantidad(nuevoStock, "El stock ajustado");
+        FechaActualizacionUtc = DateTime.UtcNow;
+    }
+
+    /// <summary>
     /// Repone stock (por ejemplo, al anular una venta). Se acompaña con un movimiento de entrada.
     /// </summary>
     public void ReponerStock(decimal cantidad)

@@ -106,6 +106,7 @@ app.MapVentasEndpoints();
 app.MapFiadoEndpoints();
 app.MapProveedoresEndpoints();
 app.MapComprasEndpoints();
+app.MapStockEndpoints();
 app.MapReportesEndpoints();
 
 app.MapGet("/api/health", () => Results.Ok(new { status = "ok" }))

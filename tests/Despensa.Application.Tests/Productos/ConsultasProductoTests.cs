@@ -51,6 +51,60 @@ public class ConsultasProductoTests
     }
 
     [Fact]
+    public async Task ObtenerProductos_Paginado_DevuelveTotalYPaginas()
+    {
+        var productos = new[] { CrearProducto("Yerba mate"), CrearProducto("Azúcar") };
+        _productoRepository
+            .ListarPaginadoAsync("yerba", "Almacén", true, 2, 5, Arg.Any<CancellationToken>())
+            .Returns(productos);
+        _productoRepository
+            .ContarAsync("yerba", "Almacén", true, Arg.Any<CancellationToken>())
+            .Returns(12);
+        var handler = new ObtenerProductosHandler(_productoRepository);
+
+        var resultado = await handler.HandlePaginadoAsync(
+            new ObtenerProductosQuery("  yerba  ", "  Almacén  ", true),
+            pagina: 2,
+            tamanoPagina: 5);
+
+        Assert.Equal(12, resultado.Total);
+        Assert.Equal(2, resultado.Pagina);
+        Assert.Equal(5, resultado.TamanoPagina);
+        Assert.Equal(3, resultado.TotalPaginas);
+        Assert.Equal(2, resultado.Items.Count);
+        Assert.Equal("Yerba mate", resultado.Items[0].Nombre);
+        await _productoRepository.Received(1).ListarPaginadoAsync(
+            "yerba",
+            "Almacén",
+            true,
+            2,
+            5,
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ObtenerProductos_Paginado_NormalizaPaginaYTamano()
+    {
+        _productoRepository
+            .ListarPaginadoAsync(null, null, false, 1, 100, Arg.Any<CancellationToken>())
+            .Returns(Array.Empty<Producto>());
+        _productoRepository
+            .ContarAsync(null, null, false, Arg.Any<CancellationToken>())
+            .Returns(0);
+        var handler = new ObtenerProductosHandler(_productoRepository);
+
+        var resultado = await handler.HandlePaginadoAsync(
+            new ObtenerProductosQuery(),
+            pagina: 0,
+            tamanoPagina: 500);
+
+        Assert.Equal(1, resultado.Pagina);
+        Assert.Equal(100, resultado.TamanoPagina);
+        Assert.Equal(1, resultado.TotalPaginas);
+        Assert.Empty(resultado.Items);
+    }
+
+    [Fact]
     public async Task ObtenerProductoPorId_Existente_DevuelveElProducto()
     {
         var producto = CrearProducto();

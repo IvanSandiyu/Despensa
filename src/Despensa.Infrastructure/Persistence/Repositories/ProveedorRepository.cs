@@ -21,6 +21,41 @@ public sealed class ProveedorRepository : IProveedorRepository
             .ToListAsync(cancellationToken);
     }
 
+    public async Task<IReadOnlyList<Proveedor>> ListarPaginadoAsync(
+        int pagina,
+        int tamanoPagina,
+        CancellationToken cancellationToken = default)
+    {
+        return await _dbContext.Proveedores
+            .AsNoTracking()
+            .OrderBy(x => x.Nombre)
+            .ThenBy(x => x.Id)
+            .Skip((pagina - 1) * tamanoPagina)
+            .Take(tamanoPagina)
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<int> ContarAsync(CancellationToken cancellationToken = default)
+    {
+        return await _dbContext.Proveedores.AsNoTracking().CountAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<Proveedor>> ObtenerPorIdsAsync(
+        IEnumerable<Guid> ids,
+        CancellationToken cancellationToken = default)
+    {
+        var solicitados = ids.Distinct().ToList();
+        if (solicitados.Count == 0)
+        {
+            return [];
+        }
+
+        return await _dbContext.Proveedores
+            .AsNoTracking()
+            .Where(x => solicitados.Contains(x.Id))
+            .ToListAsync(cancellationToken);
+    }
+
     public async Task<Proveedor?> ObtenerPorIdAsync(Guid id, CancellationToken cancellationToken = default)
     {
         return await _dbContext.Proveedores.FirstOrDefaultAsync(x => x.Id == id, cancellationToken);

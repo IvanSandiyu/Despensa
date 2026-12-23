@@ -15,9 +15,17 @@ public static class VentasEndpoints
             .RequireAuthorization();
 
         group.MapGet("", async (
+                [FromQuery] int? pagina,
+                [FromQuery] int? tamanoPagina,
                 ObtenerVentasHandler handler,
                 CancellationToken cancellationToken) =>
             {
+                if (pagina.HasValue || tamanoPagina.HasValue)
+                {
+                    var paginado = await handler.HandlePaginadoAsync(pagina, tamanoPagina, cancellationToken);
+                    return Results.Ok(paginado);
+                }
+
                 var ventas = await handler.HandleAsync(new ObtenerVentasQuery(), cancellationToken);
                 return Results.Ok(ventas);
             })

@@ -70,11 +70,11 @@ dotnet dotnet-ef migrations add NombreMigracion --project src/Despensa.Infrastru
 
 ## Módulo Productos
 
-El front de Productos (`/admin/productos`) está conectado a la API real. También están conectados a la API: Panel (métricas), Ventas y caja, Fiado, Proveedores y Compras. Stock y Facturación electrónica siguen como módulos pendientes/demo.
+El front de Productos (`/admin/productos`) está conectado a la API real. También están conectados a la API: Panel (métricas), Ventas y caja, Stock, Fiado, Proveedores y Compras. Facturación electrónica sigue como módulo pendiente/demo.
 
 | Método | Ruta | Caso de uso |
 |---|---|---|
-| GET | `/api/productos?busqueda=&categoria=&soloBajoStock=` | Listar productos con filtros |
+| GET | `/api/productos?busqueda=&categoria=&soloBajoStock=&pagina=&tamanoPagina=` | Listar productos con filtros (paginado si se envían `pagina`/`tamanoPagina`) |
 | GET | `/api/productos/{id}` | Obtener un producto por id |
 | POST | `/api/productos` | Crear producto |
 | PUT | `/api/productos/{id}` | Actualizar datos del catálogo |
@@ -86,7 +86,7 @@ Todos los endpoints requieren la cookie de sesión. Reglas principales:
 
 - El código de barras es opcional, pero si se informa no puede repetirse.
 - Los productos no se eliminan: se desactivan para conservar el historial de ventas.
-- El stock solo se define al crear el producto; editar el producto no lo modifica. Las ventas lo descuentan y las anulaciones lo reponen generando movimientos; el resto de los ajustes se hará desde el módulo Stock.
+- El stock solo se define al crear el producto; editar el producto no lo modifica. Las ventas lo descuentan y las anulaciones lo reponen generando movimientos; el resto de los ajustes (entradas, salidas, mermas y conteos) se registran desde el módulo Stock.
 - Los importes y cantidades usan `decimal`.
 - Cada producto puede guardar proveedor, precio de costo y código de proveedor (`CodigoProveedor`).
 - `UnidadesPorCaja` (opcional) indica cuántas unidades trae una caja (por ejemplo, alfajores de a 24). En la compra, toda línea de producto por unidad muestra la opción **Compra por caja**: si el producto ya tiene unidades configuradas se precargan y la marca viene activada; si no, se pueden indicar las unidades de la caja en la misma línea y quedan guardadas en el producto al registrar la compra. Se puede desmarcar para comprar unidades sueltas. Con la caja marcada, la cantidad se carga en cajas, el precio es por caja y el stock ingresa en unidades (cajas × unidades por caja). El detalle de la compra conserva cuántas cajas y cuántas unidades ingresaron.
@@ -113,12 +113,14 @@ El front de Ventas y caja (`/admin/ventas`) está conectado a la API real. La mi
 
 | Método | Ruta | Caso de uso |
 |---|---|---|
-| GET | `/api/ventas` | Listar ventas con sus líneas (más recientes primero) |
+| GET | `/api/ventas?pagina=&tamanoPagina=` | Listar ventas con sus líneas (más recientes primero; paginado si se envían `pagina`/`tamanoPagina`) |
 | GET | `/api/ventas/{id}` | Obtener una venta por id |
 | POST | `/api/ventas` | Cobrar una venta |
 | POST | `/api/ventas/{id}/anular` | Anular una venta sin eliminarla |
 
 Todos los endpoints requieren la cookie de sesión. Al cobrar se envía `cliente` (opcional), `medioPago` (`Efectivo`, `Tarjeta`, `Transferencia` o `Fiado`) y `lineas` con `productoId` y `cantidad`.
+
+Los listados de ventas, compras, proveedores, fiado y productos aceptan `pagina` y `tamanoPagina` como parámetros opcionales. Sin esos parámetros mantienen la respuesta como array (compatibilidad); con ellos devuelven `items`, `total`, `pagina`, `tamanoPagina` y `totalPaginas`. Los valores se normalizan (página mínima 1, tamaño entre 1 y 100).
 
 Reglas principales:
 
@@ -129,6 +131,23 @@ Reglas principales:
 - Las ventas no se borran: se anulan cambiando su estado a `Anulada`. La anulación repone el stock con movimientos de `Entrada` y registra un `Egreso` en caja por el mismo medio de pago y monto; no se puede anular dos veces.
 - Una venta fiada exige un nombre de cliente distinto de «Consumidor final». Mientras el módulo Fiado siga siendo una demostración, la venta se registra en caja con medio `Fiado` y el cliente indicado, sin generar deuda ni cuenta corriente.
 
+## Módulo Stock
+
+El front de Stock (`/admin/stock`) está conectado a la API real y trabaja con los movimientos persistidos en `MovimientosStock` (incluye los generados por ventas, anulaciones y compras).
+
+| Método | Ruta | Caso de uso |
+|---|---|---|
+| GET | `/api/stock/movimientos?busqueda=&tipo=&pagina=&tamanoPagina=` | Listar movimientos paginados y filtrables por producto/motivo y tipo (`Entrada`, `Salida`, `Merma` o `Conteo`) |
+| GET | `/api/stock/resumen` | Totales de hoy (día local argentino): movimientos, entradas y salidas (incluye mermas) |
+| POST | `/api/stock/ajustes` | Registrar un ajuste manual (solo rol `Admin`) |
+
+Reglas principales:
+
+- `Entrada` suma stock, `Salida` y `Merma` restan stock (validando stock suficiente) y `Conteo` fija el stock físico final (puede ser `0`). Cada ajuste guarda un movimiento con su motivo y se confirma en un único `SaveChanges`.
+- El tipo `Conteo` se persiste como `Ajuste` y se muestra como `Conteo` en la API y en pantalla.
+- No se permite ajustar productos inactivos y las cantidades respetan la precisión del dominio (hasta 3 decimales, máximo permitido por `Producto.CantidadMaxima`).
+- El día de los resúmenes se calcula con la zona horaria de Argentina (`America/Argentina/Buenos_Aires`, UTC-3), no en UTC.
+
 ## Módulo Reportes / Panel
 
 El Panel (`/admin`) consume métricas reales desde la API.
@@ -137,7 +156,7 @@ El Panel (`/admin`) consume métricas reales desde la API.
 |---|---|---|
 | GET | `/api/reportes/resumen` | Resumen de métricas del negocio |
 
-Incluye: ventas de hoy/semana/mes/histórico y ticket promedio, ventas por medio de pago, serie de últimos 7 días, productos más vendidos, productos con stock bajo/sin stock, valor de inventario (venta/costo), ganancia potencial y deuda de fiado.
+Incluye: ventas de hoy/semana/mes/histórico y ticket promedio, ventas por medio de pago, serie de últimos 7 días, productos más vendidos, productos con stock bajo/sin stock, valor de inventario (venta/costo), ganancia potencial y deuda de fiado. Las sumas y agrupaciones se resuelven en SQL y los listados del resumen están acotados (`Take`), sin cargar tablas completas en memoria. "Hoy", la semana y el mes se calculan según el día local de Argentina.
 
 ## Pruebas
 
@@ -146,7 +165,7 @@ dotnet test Despensa.slnx
 ```
 
 - `Despensa.Domain.Tests`: reglas de `Producto`, `Venta`, `MovimientoStock` y `MovimientoCaja` con xUnit.
-- `Despensa.Application.Tests`: handlers y validadores con NSubstitute (Productos, Ventas y caja).
+- `Despensa.Application.Tests`: handlers y validadores con NSubstitute (Productos, Ventas, Compra, Fiado, Stock, Reportes y paginación).
 - `Despensa.Api.IntegrationTests`: endpoints con `WebApplicationFactory` + Testcontainers (SQL Server 2022). Requieren Docker activo; si Docker no está disponible se marcan como omitidos.
 
 ## Seguridad

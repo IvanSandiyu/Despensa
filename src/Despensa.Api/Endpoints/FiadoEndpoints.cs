@@ -20,9 +20,17 @@ public static class FiadoEndpoints
             .RequireAuthorization();
 
         group.MapGet("/clientes", async (
+                [FromQuery] int? pagina,
+                [FromQuery] int? tamanoPagina,
                 ObtenerClientesFiadoHandler handler,
                 CancellationToken cancellationToken) =>
             {
+                if (pagina.HasValue || tamanoPagina.HasValue)
+                {
+                    var paginado = await handler.HandlePaginadoAsync(pagina, tamanoPagina, cancellationToken);
+                    return Results.Ok(paginado);
+                }
+
                 var clientes = await handler.HandleAsync(new ObtenerClientesFiadoQuery(), cancellationToken);
                 return Results.Ok(clientes);
             })
@@ -97,9 +105,17 @@ public static class FiadoEndpoints
             .WithName("CondonarDeudaFiado");
 
         group.MapGet("/movimientos", async (
+                [FromQuery] int? pagina,
+                [FromQuery] int? tamanoPagina,
                 ObtenerMovimientosFiadoHandler handler,
                 CancellationToken cancellationToken) =>
             {
+                if (pagina.HasValue || tamanoPagina.HasValue)
+                {
+                    var paginado = await handler.HandlePaginadoAsync(pagina, tamanoPagina, cancellationToken);
+                    return Results.Ok(paginado);
+                }
+
                 var movimientos = await handler.HandleAsync(new ObtenerMovimientosFiadoQuery(), cancellationToken);
                 return Results.Ok(movimientos);
             })
