@@ -47,8 +47,7 @@
       <span class="stat-label">Ticket en curso</span>
       <span class="stat-value">{{ total | currency: 'ARS' : 'symbol-narrow' }}</span>
       <span class="stat-note">
-        {{ carrito.length }} productos ·
-        {{ cantidadItems | number: '1.0-3' }} unidades
+        {{ carrito.length }} productos en el ticket
       </span>
     </div>
   </div>
@@ -58,7 +57,10 @@
       <div class="card-head">
         <div>
           <h3 class="card-title">Productos</h3>
-          <p class="card-subtitle">Tocá un producto para sumarlo al ticket.</p>
+          <p class="card-subtitle">
+            Tocá un producto para sumarlo al ticket. Los productos por peso (fiambres, quesos)
+            se cargan en gramos.
+          </p>
         </div>
         @if (cargando && productos.length > 0) {
           <span class="muted">Actualizando...</span>
@@ -86,12 +88,15 @@
               class="product-btn"
               type="button"
               [disabled]="producto.stock <= 0 || cobrando"
-              (click)="agregar(producto)">
+              (click)="seleccionarProducto(producto)">
               <span class="product-info">
                 <span class="product-name">{{ producto.nombre }}</span>
                 <span class="product-meta">
                   {{ producto.categoria }} · stock {{ producto.stock | number: '1.0-3' }}
                   {{ producto.tipoVenta === 'Peso' ? 'kg' : 'u.' }}
+                  @if (producto.tipoVenta === 'Peso' && producto.stock > 0) {
+                    ({{ gramosDisponibles(producto) | number: '1.0-0' }} g)
+                  }
                   @if (producto.stock <= 0) {
                     · agotado
                   }
@@ -152,39 +157,74 @@
                   {{ linea.producto.tipoVenta === 'Peso' ? 'por kg' : 'c/u' }}
                 </span>
 
-                <div class="qty-control">
-                  <button
-                    class="qty-btn"
-                    type="button"
-                    aria-label="Restar"
-                    [disabled]="cobrando"
-                    (click)="cambiarCantidad(linea, -1)">
-                    −
-                  </button>
-                  <input
-                    class="qty-input"
-                    type="number"
-                    min="0"
-                    [max]="linea.producto.stock"
-                    [step]="linea.producto.tipoVenta === 'Peso' ? 0.1 : 1"
-                    [ngModel]="linea.cantidad"
-                    (ngModelChange)="fijarCantidad(linea, $event)"
-                    [disabled]="cobrando"
-                    [attr.aria-label]="'Cantidad de ' + linea.producto.nombre" />
-                  <button
-                    class="qty-btn"
-                    type="button"
-                    aria-label="Sumar"
-                    [disabled]="cobrando"
-                    (click)="cambiarCantidad(linea, 1)">
-                    +
-                  </button>
-                </div>
+                @if (linea.producto.tipoVenta === 'Peso') {
+                  <div class="qty-control">
+                    <button
+                      class="qty-btn"
+                      type="button"
+                      aria-label="Restar 50 gramos"
+                      [disabled]="cobrando"
+                      (click)="cambiarGramos(linea, -1)">
+                      -
+                    </button>
+                    <input
+                      class="qty-input qty-input-weight"
+                      type="number"
+                      min="1"
+                      [max]="gramosDisponibles(linea.producto)"
+                      step="50"
+                      [ngModel]="gramosLinea(linea)"
+                      (ngModelChange)="fijarGramos(linea, $event)"
+                      [disabled]="cobrando"
+                      [attr.aria-label]="'Gramos de ' + linea.producto.nombre" />
+                    <span class="qty-unit">g</span>
+                    <button
+                      class="qty-btn"
+                      type="button"
+                      aria-label="Sumar 50 gramos"
+                      [disabled]="cobrando"
+                      (click)="cambiarGramos(linea, 1)">
+                      +
+                    </button>
+                  </div>
+                  <span class="weight-equiv">
+                    Equivale a {{ linea.cantidad | number: '1.0-3' }} kg
+                  </span>
+                } @else {
+                  <div class="qty-control">
+                    <button
+                      class="qty-btn"
+                      type="button"
+                      aria-label="Restar"
+                      [disabled]="cobrando"
+                      (click)="cambiarCantidad(linea, -1)">
+                      -
+                    </button>
+                    <input
+                      class="qty-input"
+                      type="number"
+                      min="0"
+                      [max]="linea.producto.stock"
+                      step="1"
+                      [ngModel]="linea.cantidad"
+                      (ngModelChange)="fijarCantidad(linea, $event)"
+                      [disabled]="cobrando"
+                      [attr.aria-label]="'Cantidad de ' + linea.producto.nombre" />
+                    <button
+                      class="qty-btn"
+                      type="button"
+                      aria-label="Sumar"
+                      [disabled]="cobrando"
+                      (click)="cambiarCantidad(linea, 1)">
+                      +
+                    </button>
+                  </div>
+                }
               </div>
 
               <div class="ticket-line-side">
                 <span class="ticket-line-total">
-                  {{ linea.producto.precio * linea.cantidad | currency: 'ARS' : 'symbol-narrow' }}
+                  {{ subtotalLinea(linea) | currency: 'ARS' : 'symbol-narrow' }}
                 </span>
                 <button
                   class="remove-btn"
@@ -371,6 +411,101 @@
     </div>
   </section>
 </div>
+
+@if (modalPesoAbierto && productoPeso) {
+  <div class="modal-backdrop" (click)="cerrarModalPeso()">
+    <div class="modal peso-modal" (click)="$event.stopPropagation()">
+      <form (ngSubmit)="confirmarVentaPorPeso()">
+        <div class="modal-head">
+          <div>
+            <h3>Vender por peso</h3>
+            <p>{{ productoPeso.nombre }}</p>
+          </div>
+          <button
+            class="modal-close"
+            type="button"
+            aria-label="Cerrar"
+            [disabled]="cobrando"
+            (click)="cerrarModalPeso()">
+            ×
+          </button>
+        </div>
+
+        <div class="modal-body">
+          <div class="weight-summary">
+            <div>
+              <span class="weight-summary-label">Precio</span>
+              <span class="weight-summary-value">
+                {{ productoPeso.precio | currency: 'ARS' : 'symbol-narrow' }}
+                <small>/kg</small>
+              </span>
+            </div>
+            <div>
+              <span class="weight-summary-label">Stock disponible</span>
+              <span class="weight-summary-value">
+                {{ productoPeso.stock | number: '1.0-3' }} kg
+                <small>({{ maxGramosPeso | number: '1.0-0' }} g)</small>
+              </span>
+            </div>
+          </div>
+
+          <div class="weight-presets" role="group" aria-label="Cantidades frecuentes">
+            @for (preset of presetsGramos; track preset) {
+              <button
+                class="preset-btn"
+                type="button"
+                [class.active]="gramosPeso === preset"
+                [disabled]="preset > maxGramosPeso || cobrando"
+                (click)="elegirPresetGramos(preset)">
+                {{ preset }} g
+              </button>
+            }
+          </div>
+
+          <label class="form-field">
+            <span>Cantidad en gramos</span>
+            <input
+              type="number"
+              name="gramosPeso"
+              min="1"
+              step="1"
+              [max]="maxGramosPeso"
+              [(ngModel)]="gramosPeso"
+              [disabled]="cobrando"
+              autofocus
+              placeholder="Ej.: 250" />
+            <span class="field-hint">Ingresá gramos enteros. 1000 g = 1 kg.</span>
+          </label>
+
+          <div class="weight-total">
+            <span>
+              {{ gramosPesoNumero | number: '1.0-0' }} g =
+              {{ gramosPesoNumero / 1000 | number: '1.0-3' }} kg
+            </span>
+            <strong>{{ subtotalPesoModal | currency: 'ARS' : 'symbol-narrow' }}</strong>
+          </div>
+
+          @if (gramosPesoNumero > maxGramosPeso) {
+            <p class="form-error" role="alert">
+              Solo hay {{ maxGramosPeso | number: '1.0-0' }} g disponibles de este producto.
+            </p>
+          } @else if (gramosPesoNumero < 1) {
+            <p class="form-error" role="alert">Ingresá al menos 1 gramo.</p>
+          }
+        </div>
+
+        <div class="modal-foot">
+          <button class="btn btn-ghost" type="button" [disabled]="cobrando" (click)="cerrarModalPeso()">
+            Cancelar
+          </button>
+          <button class="btn btn-primary" type="submit" [disabled]="!pesoModalValido || cobrando">
+            {{ productoPesoEnCarrito ? 'Actualizar peso' : 'Agregar al ticket' }}
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+}
 
 @if (toast) {
   <div class="toast" role="status">{{ toast }}</div>

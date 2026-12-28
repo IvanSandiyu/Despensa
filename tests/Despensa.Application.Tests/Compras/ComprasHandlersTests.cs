@@ -250,6 +250,62 @@ public class ComprasHandlersTests
     }
 
     [Fact]
+    public async Task CrearCompra_ProductoPorPesoPorCaja_IngresaKilosYActualizaPreciosPorKg()
+    {
+        var proveedor = Proveedor.Crear("Distribuidora Norte");
+        var queso = Producto.Crear(
+            "Queso cremoso",
+            null,
+            "Fiambrería",
+            8900m,
+            TipoVenta.Peso,
+            0m,
+            0m,
+            precioCosto: 6000m,
+            unidadesPorCaja: 5000,
+            gananciaPorcentaje: 30m);
+        ConfigurarProveedor(proveedor);
+        ConfigurarProductos(queso);
+        var handler = new CrearCompraHandler(
+            _compraRepository,
+            _proveedorRepository,
+            _productoRepository,
+            _movimientoStockRepository,
+            _unitOfWork,
+            new CrearCompraValidator());
+
+        // Caja de 5000 g (5 kg) a $40.000: costo $8.000/kg y precio público $10.400/kg.
+        var resultado = await handler.HandleAsync(new CrearCompraCommand(
+            proveedor.Id,
+            null,
+            new List<CrearCompraLinea> { new(queso.Id, 2m, 40000m, EsCaja: true) },
+            RecibirAhora: true));
+
+        Assert.Equal(80000m, resultado.Total);
+        Assert.Equal(10m, resultado.CantidadItems);
+        Assert.Equal(10m, queso.StockActual);
+        Assert.Equal(5000, queso.UnidadesPorCaja);
+        Assert.Equal(8000m, queso.PrecioCosto);
+        Assert.Equal(10400m, queso.PrecioVenta);
+        Assert.Equal(30m, queso.GananciaPorcentaje);
+
+        var linea = Assert.Single(resultado.Lineas);
+        Assert.True(linea.EsCaja);
+        Assert.Equal(TipoVenta.Peso, linea.TipoVenta);
+        Assert.Equal(2m, linea.Cantidad);
+        Assert.Equal(5000, linea.UnidadesPorCaja);
+        Assert.Equal(10m, linea.CantidadEnUnidades);
+
+        await _movimientoStockRepository.Received(1).AgregarAsync(
+            Arg.Is<MovimientoStock>(movimiento =>
+                movimiento.ProductoId == queso.Id &&
+                movimiento.Tipo == TipoMovimientoStock.Entrada &&
+                movimiento.Cantidad == 10m &&
+                movimiento.CompraId == resultado.Id),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public async Task CrearCompra_ConProveedorInactivo_LanzaExcepcionYNoGuarda()
     {
         var proveedor = Proveedor.Crear("Distribuidora Norte");

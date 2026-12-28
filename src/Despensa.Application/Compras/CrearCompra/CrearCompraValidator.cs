@@ -72,7 +72,7 @@ public sealed class CrearCompraValidator : AbstractValidator<CrearCompraCommand>
                          linea.UnidadesPorCaja.Value > Producto.UnidadesPorCajaMaximas))
                     {
                         context.AddFailure(
-                            $"Las unidades por caja deben estar entre 1 y {Producto.UnidadesPorCajaMaximas:N0}.");
+                            $"Las unidades o gramos por caja deben estar entre 1 y {Producto.UnidadesPorCajaMaximas:N0}.");
                     }
 
                     if (linea.PrecioUnitario <= 0)

@@ -369,6 +369,23 @@ public class ProductoTests
         Assert.Equal(24, producto.UnidadesPorCaja);
     }
 
+    [Fact]
+    public void Crear_ProductoPorPesoConGramosPorCaja_GuardaElValor()
+    {
+        var producto = Producto.Crear(
+            "Queso cremoso",
+            null,
+            "Fiambrería",
+            8900m,
+            TipoVenta.Peso,
+            0m,
+            3m,
+            unidadesPorCaja: 5000);
+
+        Assert.Equal(TipoVenta.Peso, producto.TipoVenta);
+        Assert.Equal(5000, producto.UnidadesPorCaja);
+    }
+
     [Theory]
     [InlineData(0)]
     [InlineData(-1)]

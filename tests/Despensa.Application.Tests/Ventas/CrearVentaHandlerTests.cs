@@ -84,6 +84,30 @@ public class CrearVentaHandlerTests
     }
 
     [Fact]
+    public async Task Crear_VentaDeFiambrePorGramos_GuardaCantidadEnKgYMovimientoDeSalida()
+    {
+        var jamon = CrearProducto("Jamón cocido", 12500m, TipoVenta.Peso, stock: 1.8m);
+        ConfigurarProductos(jamon);
+
+        // 250 g = 0,25 kg
+        var resultado = await _handler.HandleAsync(new CrearVentaCommand(
+            null,
+            MedioPago.Efectivo,
+            new List<CrearVentaLinea> { new(jamon.Id, 0.25m) }));
+
+        Assert.Equal(3125m, resultado.Total);
+        Assert.Equal(1.55m, jamon.StockActual);
+        await _movimientoStockRepository.Received(1).AgregarAsync(
+            Arg.Is<MovimientoStock>(movimiento =>
+                movimiento.ProductoId == jamon.Id &&
+                movimiento.Tipo == TipoMovimientoStock.Salida &&
+                movimiento.Cantidad == 0.25m &&
+                movimiento.Motivo == "Venta"),
+            Arg.Any<CancellationToken>());
+        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public async Task Crear_TomaElPrecioVigenteDelProducto_YNoElQueTeniaAlCargarElPanel()
     {
         var producto = CrearProducto(precio: 7900m, stock: 5m);

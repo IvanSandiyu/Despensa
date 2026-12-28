@@ -139,19 +139,14 @@ public sealed class Producto
 
     private void DefinirUnidadesPorCaja(int? unidadesPorCaja)
     {
-        if (unidadesPorCaja.HasValue && TipoVenta != TipoVenta.Unidad)
-        {
-            throw new BusinessRuleException(
-                "producto_unidades_por_caja_invalido",
-                "Las unidades por caja solo aplican a productos que se venden por unidad.");
-        }
-
+        // En productos por unidad guarda cuántas unidades trae la caja.
+        // En productos por peso guarda cuántos gramos trae la caja.
         if (unidadesPorCaja.HasValue &&
             (unidadesPorCaja.Value <= 0 || unidadesPorCaja.Value > UnidadesPorCajaMaximas))
         {
             throw new BusinessRuleException(
                 "producto_unidades_por_caja_invalido",
-                $"Las unidades por caja deben estar entre 1 y {UnidadesPorCajaMaximas:N0}.");
+                $"Las unidades o gramos por caja deben estar entre 1 y {UnidadesPorCajaMaximas:N0}.");
         }
 
         UnidadesPorCaja = unidadesPorCaja;

@@ -79,8 +79,9 @@ public sealed class CrearCompraHandler
         // El total, los subtotales y el nombre de cada producto se calculan del lado del servidor.
         var compra = Compra.Crear(proveedor.Id, command.Comprobante, items);
 
-        // En compras por caja se actualiza el costo unitario (precio de la caja / unidades)
-        // y el precio público con el margen de ganancia del producto.
+        // En compras por caja se actualiza el costo unitario y el precio público con el
+        // margen de ganancia del producto. En productos por peso la caja se mide en gramos
+        // y tanto el costo como el precio se guardan por kilogramo.
         foreach (var linea in compra.Lineas)
         {
             if (!linea.EsCaja || linea.UnidadesPorCaja is not > 0)
@@ -89,8 +90,12 @@ public sealed class CrearCompraHandler
             }
 
             var producto = productosPorId[linea.ProductoId];
+            var contenidoCaja = producto.TipoVenta == TipoVenta.Peso
+                ? linea.UnidadesPorCaja.Value / 1000m
+                : linea.UnidadesPorCaja.Value;
+
             producto.ActualizarPreciosPorCompra(
-                linea.PrecioUnitario / linea.UnidadesPorCaja.Value,
+                linea.PrecioUnitario / contenidoCaja,
                 producto.CalcularMargen(),
                 linea.UnidadesPorCaja.Value);
         }

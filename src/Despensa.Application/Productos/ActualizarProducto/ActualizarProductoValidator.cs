@@ -60,7 +60,7 @@ public sealed class ActualizarProductoValidator : AbstractValidator<ActualizarPr
 
         RuleFor(x => x.UnidadesPorCaja!.Value)
             .InclusiveBetween(1, Producto.UnidadesPorCajaMaximas)
-                .WithMessage($"Las unidades por caja deben estar entre 1 y {Producto.UnidadesPorCajaMaximas:N0}.")
+                .WithMessage($"Las unidades o gramos por caja deben estar entre 1 y {Producto.UnidadesPorCajaMaximas:N0}.")
             .When(x => x.UnidadesPorCaja.HasValue);
 
         RuleFor(x => x.GananciaPorcentaje!.Value)

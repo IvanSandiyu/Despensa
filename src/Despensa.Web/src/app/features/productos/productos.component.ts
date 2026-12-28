@@ -198,10 +198,15 @@ export class ProductosComponent implements OnInit {
     return '';
   }
 
-  alCambiarTipoVenta(): void {
-    if (this.formulario.tipoVenta !== 'Unidad') {
-      this.formulario.unidadesPorCaja = null;
+  alCambiarVenderPorUnidad(venderPorUnidad: boolean): void {
+    const nuevoTipo: TipoVenta = venderPorUnidad ? 'Unidad' : 'Peso';
+    if (this.formulario.tipoVenta === nuevoTipo) {
+      return;
     }
+
+    this.formulario.tipoVenta = nuevoTipo;
+    // Las cajas se expresan en unidades o en gramos según la forma de venta.
+    this.formulario.unidadesPorCaja = null;
   }
 
   alCambiarPrecioCosto(): void {

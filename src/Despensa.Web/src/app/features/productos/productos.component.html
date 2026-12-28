@@ -222,7 +222,10 @@
                   }
                 </td>
                 <td class="num">
-                  <span class="strong">{{ producto.stock | number: '1.0-3' }}</span>
+                  <span class="strong">
+                    {{ producto.stock | number: '1.0-3' }}
+                    {{ producto.tipoVenta === 'Peso' ? 'kg' : 'u.' }}
+                  </span>
                   <span class="sub">
                     @if (producto.stock === 0) {
                       <span class="badge badge-danger">Agotado</span>
@@ -350,7 +353,7 @@
             </label>
 
             <label class="form-field">
-              <span>Precio costo</span>
+              <span>Precio costo{{ formulario.tipoVenta === 'Peso' ? ' (por kg)' : '' }}</span>
               <input
                 type="number"
                 name="precioCosto"
@@ -374,7 +377,7 @@
             </label>
 
             <label class="form-field">
-              <span>Precio de venta</span>
+              <span>Precio de venta{{ formulario.tipoVenta === 'Peso' ? ' (por kg)' : ' (por unidad)' }}</span>
               <input
                 type="number"
                 name="precio"
@@ -385,35 +388,50 @@
                 placeholder="0,00" />
             </label>
 
-            <label class="form-field">
+            <div class="form-field full">
               <span>Forma de venta</span>
-              <select
-                name="tipoVenta"
-                [(ngModel)]="formulario.tipoVenta"
-                (ngModelChange)="alCambiarTipoVenta()">
-                <option value="Unidad">Por unidad</option>
-                <option value="Peso">Por peso (kg)</option>
-              </select>
-            </label>
-
-            @if (formulario.tipoVenta === 'Unidad') {
-              <label class="form-field">
-                <span>Unidades por caja</span>
+              <label class="tipo-venta-toggle">
                 <input
-                  type="number"
-                  name="unidadesPorCaja"
-                  min="1"
-                  step="1"
-                  [(ngModel)]="formulario.unidadesPorCaja"
-                  placeholder="Ej.: 24 (opcional)" />
-                <span class="field-hint">
-                  Si el producto se compra por caja, indica cuántas unidades trae.
+                  type="checkbox"
+                  name="venderPorUnidad"
+                  [ngModel]="formulario.tipoVenta === 'Unidad'"
+                  (ngModelChange)="alCambiarVenderPorUnidad($event)" />
+                <span class="tipo-venta-text">
+                  <strong>Vender por unidad</strong>
+                  <small>
+                    @if (formulario.tipoVenta === 'Unidad') {
+                      Precio y stock en unidades. Podés configurar unidades por caja.
+                    } @else {
+                      Se vende por peso: precio y stock en kg; en el punto de venta se carga en gramos.
+                    }
+                  </small>
                 </span>
               </label>
-            }
+            </div>
 
             <label class="form-field">
-              <span>{{ editandoId === null ? 'Stock inicial' : 'Stock actual' }}</span>
+              <span>{{ formulario.tipoVenta === 'Peso' ? 'Gramos por caja' : 'Unidades por caja' }}</span>
+              <input
+                type="number"
+                name="unidadesPorCaja"
+                min="1"
+                step="1"
+                [(ngModel)]="formulario.unidadesPorCaja"
+                [placeholder]="formulario.tipoVenta === 'Peso' ? 'Ej.: 5000 (opcional)' : 'Ej.: 24 (opcional)'" />
+              <span class="field-hint">
+                @if (formulario.tipoVenta === 'Peso') {
+                  Si el producto se compra por caja, indica cuántos gramos trae (5000 g = 5 kg).
+                } @else {
+                  Si el producto se compra por caja, indica cuántas unidades trae.
+                }
+              </span>
+            </label>
+
+            <label class="form-field">
+              <span>
+                {{ editandoId === null ? 'Stock inicial' : 'Stock actual' }}
+                {{ formulario.tipoVenta === 'Peso' ? '(kg)' : '(unidades)' }}
+              </span>
               <input
                 type="number"
                 name="stock"
@@ -427,7 +445,7 @@
             </label>
 
             <label class="form-field">
-              <span>Stock mínimo</span>
+              <span>Stock mínimo{{ formulario.tipoVenta === 'Peso' ? ' (kg)' : ' (unidades)' }}</span>
               <input
                 type="number"
                 name="stockMinimo"
@@ -442,7 +460,8 @@
           } @else if (!formularioValido) {
             <p class="form-error">
               El nombre y un precio de venta mayor a cero son obligatorios; el costo y el stock no
-              pueden ser negativos; las unidades por caja deben ser un entero mayor a cero.
+              pueden ser negativos; las unidades o gramos por caja deben ser un entero mayor a
+              cero.
             </p>
           }
         </div>

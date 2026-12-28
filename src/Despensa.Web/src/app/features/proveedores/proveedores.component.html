@@ -273,15 +273,25 @@
                                   @if (linea.esCaja) {
                                     {{ linea.cantidad | number: '1.0-3' }} caja(s)
                                     <span class="sub">
-                                      {{ linea.cantidadEnUnidades | number: '1.0-3' }} u.
+                                      {{ linea.cantidadEnUnidades | number: '1.0-3' }}
+                                      {{ linea.tipoVenta === 'Peso' ? 'kg' : 'u.' }}
+                                    </span>
+                                  } @else if (linea.tipoVenta === 'Peso') {
+                                    {{ gramosCompra(linea.cantidad) | number: '1.0-0' }} g
+                                    <span class="sub">
+                                      {{ linea.cantidad | number: '1.0-3' }} kg
                                     </span>
                                   } @else {
-                                    {{ linea.cantidad | number: '1.0-3' }}
-                                    {{ linea.tipoVenta === 'Peso' ? 'kg' : 'u.' }}
+                                    {{ linea.cantidad | number: '1.0-3' }} u.
                                   }
                                 </td>
                                 <td class="num">
                                   {{ linea.precioUnitario | currency: 'ARS' : 'symbol-narrow' }}
+                                  @if (linea.esCaja) {
+                                    <span class="sub">por caja</span>
+                                  } @else if (linea.tipoVenta === 'Peso') {
+                                    <span class="sub">por kg</span>
+                                  }
                                 </td>
                                 <td class="num strong">
                                   {{ linea.subtotal | currency: 'ARS' : 'symbol-narrow' }}
@@ -478,44 +488,112 @@
                     }
                   </select>
 
-                  @if (linea.productoId && !productoEsPeso(linea.productoId)) {
-                    <label class="caja-toggle">
-                      <input
-                        type="checkbox"
-                        [name]="'esCaja-' + $index"
-                        [(ngModel)]="linea.esCaja"
-                        (ngModelChange)="alCambiarEsCaja(linea, $event)" />
-                      <span>Compra por caja</span>
-                    </label>
+                  @if (linea.productoId) {
+                    <div class="modos-linea">
+                      <label class="caja-toggle">
+                        <input
+                          type="checkbox"
+                          [name]="'esCaja-' + $index"
+                          [(ngModel)]="linea.esCaja"
+                          (ngModelChange)="alCambiarEsCaja(linea, $event)" />
+                        <span>Compra por caja</span>
+                      </label>
+                      <label class="caja-toggle" [class.disabled]="!productoEsPeso(linea.productoId)">
+                        <input
+                          type="checkbox"
+                          [name]="'esGramo-' + $index"
+                          [(ngModel)]="linea.esGramo"
+                          [disabled]="!productoEsPeso(linea.productoId)"
+                          (ngModelChange)="alCambiarEsGramo(linea, $event)" />
+                        <span>Por gramo</span>
+                      </label>
+                    </div>
+                  }
+
+                  @if (productoEsPeso(linea.productoId) && !linea.esCaja) {
+                    <span class="field-hint peso-hint">
+                      @if (lineaEsGramo(linea)) {
+                        Cargá la cantidad en gramos; el stock ingresa en kg.
+                      } @else {
+                        Cargá la cantidad en kg (sin "Por gramo"); el stock ingresa en kg.
+                      }
+                    </span>
                   }
                 </div>
 
                 @if (linea.esCaja) {
                   <label class="form-field linea-unidades">
-                    <span>Unidades por caja</span>
+                    <span>
+                      {{ productoEsPeso(linea.productoId) ? 'Gramos por caja' : 'Unidades por caja' }}
+                    </span>
                     <input
                       type="number"
                       [name]="'unidadesCaja-' + $index"
                       min="1"
                       step="1"
                       [(ngModel)]="linea.unidadesPorCaja"
-                      placeholder="Ej.: 24" />
+                      [placeholder]="productoEsPeso(linea.productoId) ? 'Ej.: 5000' : 'Ej.: 24'" />
+                    @if (productoEsPeso(linea.productoId)) {
+                      <span class="field-hint">
+                        @if (unidadesPorCajaLinea(linea); as gramosCaja) {
+                          {{ gramosCaja / 1000 | number: '1.0-3' }} kg por caja
+                        } @else {
+                          5000 g = 5 kg
+                        }
+                      </span>
+                    }
                   </label>
                 }
 
                 <label class="form-field linea-cantidad">
-                  <span>{{ linea.esCaja ? 'Cajas' : 'Cantidad' }}</span>
+                  <span>
+                    @if (linea.esCaja) {
+                      Cajas
+                    } @else if (lineaEsGramo(linea)) {
+                      Cantidad (gramos)
+                    } @else if (productoEsPeso(linea.productoId)) {
+                      Cantidad (kg)
+                    } @else {
+                      Cantidad (unidades)
+                    }
+                  </span>
                   <input
                     type="number"
                     [name]="'cantidad-' + $index"
-                    min="0"
-                    [step]="linea.esCaja ? 1 : productoEsPeso(linea.productoId) ? 0.001 : 1"
+                    [min]="pasoCantidad(linea) === 1 ? 1 : 0.001"
+                    [step]="pasoCantidad(linea)"
                     [(ngModel)]="linea.cantidad"
-                    placeholder="0" />
+                    [placeholder]="
+                      linea.esCaja
+                        ? 'Ej.: 2'
+                        : lineaEsGramo(linea)
+                          ? 'Ej.: 250'
+                          : productoEsPeso(linea.productoId)
+                            ? 'Ej.: 0,250'
+                            : '0'
+                    " />
+                  @if (lineaEsGramo(linea)) {
+                    <span class="field-hint">
+                      @if (gramosFormulario(linea) > 0) {
+                        Equivale a
+                        {{ gramosFormulario(linea) / 1000 | number: '1.0-3' }} kg
+                      } @else {
+                        1000 g = 1 kg
+                      }
+                    </span>
+                  }
                 </label>
 
                 <label class="form-field linea-precio">
-                  <span>{{ linea.esCaja ? 'Precio por caja' : 'Precio unitario' }}</span>
+                  <span>
+                    @if (linea.esCaja) {
+                      Precio por caja
+                    } @else if (productoEsPeso(linea.productoId)) {
+                      Precio por kg
+                    } @else {
+                      Precio unitario
+                    }
+                  </span>
                   <input
                     type="number"
                     [name]="'precio-' + $index"
@@ -526,13 +604,13 @@
                   @if (linea.esCaja) {
                     @if (costoUnitarioLinea(linea); as costoUnitario) {
                       <span class="field-hint">
-                        Costo por unidad:
+                        {{ productoEsPeso(linea.productoId) ? 'Costo por kg:' : 'Costo por unidad:' }}
                         {{ costoUnitario | currency: 'ARS' : 'symbol-narrow' }}
                       </span>
                     }
                     @if (precioPublicoSugerido(linea); as precioPublico) {
                       <span class="field-hint">
-                        Precio público por unidad:
+                        {{ productoEsPeso(linea.productoId) ? 'Precio público por kg:' : 'Precio público por unidad:' }}
                         {{ precioPublico | currency: 'ARS' : 'symbol-narrow' }}
                         @if (margenProducto(linea.productoId) !== null) {
                           ({{ margenProducto(linea.productoId) }}% de ganancia)
@@ -540,7 +618,11 @@
                       </span>
                     } @else if (unidadesPorCajaLinea(linea) === null) {
                       <span class="field-hint">
-                        Ingresá cuántas unidades trae la caja para calcular el costo y el precio público.
+                        @if (productoEsPeso(linea.productoId)) {
+                          Ingresá cuántos gramos trae la caja para calcular el costo y el precio público.
+                        } @else {
+                          Ingresá cuántas unidades trae la caja para calcular el costo y el precio público.
+                        }
                       </span>
                     } @else {
                       <span class="field-hint">
@@ -555,7 +637,16 @@
                   <strong>{{ subtotalLinea(linea) | currency: 'ARS' : 'symbol-narrow' }}</strong>
                   @if (linea.esCaja) {
                     <span class="sub">
-                      {{ (linea.cantidad ?? 0) * (unidadesPorCajaLinea(linea) ?? 0) | number: '1.0-3' }} u.
+                      @if (productoEsPeso(linea.productoId)) {
+                        {{ (linea.cantidad ?? 0) * (unidadesPorCajaLinea(linea) ?? 0) / 1000 | number: '1.0-3' }} kg
+                      } @else {
+                        {{ (linea.cantidad ?? 0) * (unidadesPorCajaLinea(linea) ?? 0) | number: '1.0-3' }} u.
+                      }
+                    </span>
+                  } @else if (lineaEsGramo(linea) && gramosFormulario(linea) > 0) {
+                    <span class="sub">
+                      {{ gramosFormulario(linea) | number: '1.0-0' }} g =
+                      {{ gramosFormulario(linea) / 1000 | number: '1.0-3' }} kg
                     </span>
                   }
                 </div>
@@ -593,8 +684,9 @@
           } @else if (!compraValida) {
             <p class="form-error">
               Elegí un proveedor activo y completá cada línea con un producto distinto, cantidad
-              mayor a cero (entera si es por unidad o caja), precio mayor a cero y, si es caja,
-              las unidades que trae.
+              mayor a cero (entera si es por unidad, caja o gramo), precio mayor a cero y, si es
+              caja, las unidades o gramos que trae. Si no marcás "Compra por caja" ni "Por gramo",
+              se carga por unidad.
             </p>
           }
         </div>

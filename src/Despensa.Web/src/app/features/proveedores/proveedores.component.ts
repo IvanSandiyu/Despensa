@@ -24,6 +24,7 @@ interface LineaCompraFormulario {
   cantidad: number | null;
   precioUnitario: number | null;
   esCaja: boolean;
+  esGramo: boolean;
   unidadesPorCaja: number | null;
 }
 
@@ -158,12 +159,51 @@ export class ProveedoresComponent implements OnInit {
     return this.productos.find((producto) => producto.id === productoId)?.tipoVenta === 'Peso';
   }
 
+  lineaEsGramo(linea: LineaCompraFormulario): boolean {
+    return !linea.esCaja && linea.esGramo && this.productoEsPeso(linea.productoId);
+  }
+
+  pasoCantidad(linea: LineaCompraFormulario): number {
+    return this.productoEsPeso(linea.productoId) &&
+      !linea.esCaja &&
+      !this.lineaEsGramo(linea)
+      ? 0.001
+      : 1;
+  }
+
+  gramosFormulario(linea: LineaCompraFormulario): number {
+    const cantidad = Number(linea.cantidad);
+    return Number.isFinite(cantidad) && cantidad > 0 ? cantidad : 0;
+  }
+
+  gramosCompra(cantidadKg: number): number {
+    const cantidad = Number(cantidadKg);
+    return Number.isFinite(cantidad) ? Math.round(cantidad * 1000) : 0;
+  }
+
+  cantidadNormalizada(linea: LineaCompraFormulario): number {
+    const cantidad = Number(linea.cantidad);
+    if (!Number.isFinite(cantidad) || cantidad <= 0) {
+      return 0;
+    }
+
+    // En caja la cantidad son cajas (y el precio ya es por caja).
+    // En productos por peso con "Por gramo", los gramos se convierten a kg.
+    // Sin "Por gramo", la cantidad ya se carga en la unidad base (unidades o kg).
+    if (!this.lineaEsGramo(linea)) {
+      return cantidad;
+    }
+
+    return this.redondear(cantidad / 1000, 3);
+  }
+
   unidadesPorCaja(productoId: string | null): number | null {
     const producto = this.productos.find((item) => item.id === productoId);
-    if (!producto || producto.tipoVenta !== 'Unidad') {
+    if (!producto) {
       return null;
     }
-    return producto.unidadesPorCaja;
+    // En productos por unidad son unidades por caja; en productos por peso, gramos por caja.
+    return producto.unidadesPorCaja ?? null;
   }
 
   unidadesPorCajaLinea(linea: LineaCompraFormulario): number | null {
@@ -211,7 +251,12 @@ export class ProveedoresComponent implements OnInit {
       return null;
     }
 
-    return this.redondear(precio / unidades, 2);
+    const contenido = this.productoEsPeso(linea.productoId) ? unidades / 1000 : unidades;
+    if (contenido <= 0) {
+      return null;
+    }
+
+    return this.redondear(precio / contenido, 2);
   }
 
   precioPublicoSugerido(linea: LineaCompraFormulario): number | null {
@@ -225,7 +270,7 @@ export class ProveedoresComponent implements OnInit {
   }
 
   subtotalLinea(linea: LineaCompraFormulario): number {
-    const cantidad = Number(linea.cantidad);
+    const cantidad = this.cantidadNormalizada(linea);
     const precio = Number(linea.precioUnitario);
     if (!Number.isFinite(cantidad) || !Number.isFinite(precio) || cantidad <= 0 || precio <= 0) {
       return 0;
@@ -411,28 +456,48 @@ export class ProveedoresComponent implements OnInit {
   }
 
   cambiarProductoLinea(linea: LineaCompraFormulario, productoId: string | null): void {
+    const eraPeso = this.productoEsPeso(linea.productoId);
     linea.productoId = productoId;
     const producto = this.productos.find((item) => item.id === productoId);
+    const esPeso = producto?.tipoVenta === 'Peso';
+
+    if (eraPeso !== esPeso) {
+      linea.cantidad = null;
+    }
+
     const unidades = this.unidadesPorCaja(productoId);
     linea.unidadesPorCaja = unidades;
     linea.esCaja = unidades !== null;
+    // Por defecto los productos por peso se cargan por gramo; el resto, por unidad.
+    linea.esGramo = esPeso && !linea.esCaja;
 
     if (producto) {
+      const factorPrecio = unidades !== null ? (esPeso ? unidades / 1000 : unidades) : 1;
       linea.precioUnitario =
         unidades !== null
-          ? this.redondear((producto.precioCosto ?? producto.precio) * unidades, 2)
+          ? this.redondear((producto.precioCosto ?? producto.precio) * factorPrecio, 2)
           : producto.precio;
     }
   }
 
   alCambiarEsCaja(linea: LineaCompraFormulario, esCaja: boolean): void {
-    linea.esCaja = esCaja;
     const producto = this.productos.find((item) => item.id === linea.productoId);
 
-    if (!producto || producto.tipoVenta !== 'Unidad') {
+    if (!producto) {
       linea.esCaja = false;
+      linea.esGramo = false;
       return;
     }
+
+    const esPeso = producto.tipoVenta === 'Peso';
+    const cantidad = Number(linea.cantidad);
+    const precio = Number(linea.precioUnitario);
+    // Si el producto por peso se estaba cargando en kg, se pasa a gramos para
+    // poder expresar las cajas en gramos por caja.
+    const veniaEnKg = esPeso && !linea.esCaja && !linea.esGramo;
+
+    linea.esCaja = esCaja;
+    linea.esGramo = esCaja ? false : esPeso;
 
     let unidades = this.unidadesPorCajaLinea(linea);
     if (unidades === null) {
@@ -444,18 +509,20 @@ export class ProveedoresComponent implements OnInit {
       return;
     }
 
-    const cantidad = Number(linea.cantidad);
-    const precio = Number(linea.precioUnitario);
+    // En caja, cantidad son cajas (unidades o gramos según el producto) y el precio es por caja.
+    const factorPrecio = esPeso ? unidades / 1000 : unidades;
 
     if (linea.esCaja) {
       if (Number.isFinite(cantidad) && cantidad > 0) {
-        linea.cantidad = cantidad % unidades === 0 ? cantidad / unidades : null;
+        const cantidadBase = veniaEnKg ? cantidad * 1000 : cantidad;
+        const cajas = cantidadBase / unidades;
+        linea.cantidad = Math.abs(cajas - Math.round(cajas)) < 1e-9 ? cajas : null;
       }
 
       linea.precioUnitario =
         Number.isFinite(precio) && precio > 0
-          ? this.redondear(precio * unidades, 2)
-          : this.redondear((producto.precioCosto ?? producto.precio) * unidades, 2);
+          ? this.redondear(precio * factorPrecio, 2)
+          : this.redondear((producto.precioCosto ?? producto.precio) * factorPrecio, 2);
       return;
     }
 
@@ -465,8 +532,42 @@ export class ProveedoresComponent implements OnInit {
 
     linea.precioUnitario =
       Number.isFinite(precio) && precio > 0
-        ? this.redondear(precio / unidades, 2)
+        ? this.redondear(precio / factorPrecio, 2)
         : producto.precio;
+  }
+
+  alCambiarEsGramo(linea: LineaCompraFormulario, esGramo: boolean): void {
+    const producto = this.productos.find((item) => item.id === linea.productoId);
+    if (!producto || producto.tipoVenta !== 'Peso') {
+      linea.esGramo = false;
+      return;
+    }
+
+    if (esGramo) {
+      if (linea.esCaja) {
+        this.alCambiarEsCaja(linea, false);
+        return;
+      }
+
+      const cantidad = Number(linea.cantidad);
+      if (Number.isFinite(cantidad) && cantidad > 0) {
+        linea.cantidad = this.redondear(cantidad * 1000, 0);
+      }
+      linea.esGramo = true;
+      return;
+    }
+
+    // Sin "Por gramo", el producto por peso se carga en kg (su unidad base).
+    if (linea.esCaja) {
+      linea.esGramo = false;
+      return;
+    }
+
+    const cantidad = Number(linea.cantidad);
+    if (Number.isFinite(cantidad) && cantidad > 0) {
+      linea.cantidad = this.redondear(cantidad / 1000, 3);
+    }
+    linea.esGramo = false;
   }
 
   async guardarCompra(): Promise<void> {
@@ -479,7 +580,7 @@ export class ProveedoresComponent implements OnInit {
 
     const lineas: CrearCompraLineaPayload[] = this.formularioCompra.lineas.map((linea) => ({
       productoId: linea.productoId!,
-      cantidad: Number(linea.cantidad),
+      cantidad: this.cantidadNormalizada(linea),
       precioUnitario: Number(linea.precioUnitario),
       esCaja: linea.esCaja,
       unidadesPorCaja: linea.esCaja ? this.unidadesPorCajaLinea(linea) : null
@@ -567,18 +668,19 @@ export class ProveedoresComponent implements OnInit {
     }
 
     if (linea.esCaja) {
-      if (producto.tipoVenta !== 'Unidad') {
-        return false;
-      }
-
       return this.unidadesPorCajaLinea(linea) !== null && Number.isInteger(cantidad);
     }
 
-    if (producto.tipoVenta === 'Unidad' && !Number.isInteger(cantidad)) {
-      return false;
+    if (this.lineaEsGramo(linea)) {
+      return Number.isInteger(cantidad) && cantidad >= 1;
     }
 
-    return true;
+    if (producto.tipoVenta === 'Peso') {
+      // Sin "Por gramo" el producto por peso se carga en kg (hasta 3 decimales).
+      return this.redondear(cantidad, 3) === cantidad;
+    }
+
+    return Number.isInteger(cantidad);
   }
 
   private proveedorVacio(): FormularioProveedor {
@@ -591,6 +693,7 @@ export class ProveedoresComponent implements OnInit {
       cantidad: null,
       precioUnitario: null,
       esCaja: false,
+      esGramo: false,
       unidadesPorCaja: null
     };
   }

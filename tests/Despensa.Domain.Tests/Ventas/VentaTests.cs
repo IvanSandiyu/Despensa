@@ -252,6 +252,33 @@ public class VentaTests
     }
 
     [Fact]
+    public void Crear_ProductoPorPesoVendidoEnGramos_CalculaSubtotalYDescuentaStockEnKilogramos()
+    {
+        var jamon = CrearProducto("Jamón cocido", 12500m, TipoVenta.Peso, stock: 1.8m);
+
+        // 250 g = 0,25 kg
+        var venta = Venta.Crear(null, MedioPago.Efectivo, new[] { (jamon, 0.25m) });
+
+        var linea = Assert.Single(venta.Lineas);
+        Assert.Equal(0.25m, linea.Cantidad);
+        Assert.Equal(3125m, linea.Subtotal);
+        Assert.Equal(3125m, venta.Total);
+        Assert.Equal(1.55m, jamon.StockActual);
+    }
+
+    [Fact]
+    public void Crear_ProductoPorPesoConUnGramo_RedondeaElSubtotalAlCentavo()
+    {
+        var queso = CrearProducto("Queso cremoso", 999.99m, TipoVenta.Peso, stock: 1m);
+
+        var venta = Venta.Crear(null, MedioPago.Efectivo, new[] { (queso, 0.001m) });
+
+        var linea = Assert.Single(venta.Lineas);
+        Assert.Equal(1.00m, linea.Subtotal);
+        Assert.Equal(0.999m, queso.StockActual);
+    }
+
+    [Fact]
     public void Crear_GuardaElPrecioDelMomentoAunqueLuegoCambieElProducto()
     {
         var producto = CrearProducto(precio: 5200m);

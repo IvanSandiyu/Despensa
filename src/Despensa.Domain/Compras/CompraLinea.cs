@@ -18,8 +18,21 @@ public sealed class CompraLinea
     public int? UnidadesPorCaja { get; private set; }
     public decimal Subtotal { get; private set; }
 
-    public decimal CantidadEnUnidades =>
-        EsCaja && UnidadesPorCaja.HasValue ? Cantidad * UnidadesPorCaja.Value : Cantidad;
+    public decimal CantidadEnUnidades
+    {
+        get
+        {
+            if (!EsCaja || !UnidadesPorCaja.HasValue)
+            {
+                return Cantidad;
+            }
+
+            // En productos por peso, UnidadesPorCaja representa gramos por caja.
+            return TipoVenta == TipoVenta.Peso
+                ? Cantidad * UnidadesPorCaja.Value / 1000m
+                : Cantidad * UnidadesPorCaja.Value;
+        }
+    }
 
     private CompraLinea()
     {
@@ -39,20 +52,15 @@ public sealed class CompraLinea
                 "Uno de los productos de la compra no existe.");
         }
 
-        if (esCaja && producto.TipoVenta != TipoVenta.Unidad)
-        {
-            throw new BusinessRuleException(
-                "compra_caja_requiere_unidad",
-                $"El producto '{producto.Nombre}' se vende por peso: no se puede comprar por caja.");
-        }
-
         var unidadesCaja = esCaja ? unidadesPorCaja ?? producto.UnidadesPorCaja : null;
 
         if (esCaja && !unidadesCaja.HasValue)
         {
             throw new BusinessRuleException(
                 "compra_producto_sin_unidades_por_caja",
-                $"Indicá cuántas unidades trae la caja de '{producto.Nombre}'.");
+                producto.TipoVenta == TipoVenta.Peso
+                    ? $"Indicá cuántos gramos trae la caja de '{producto.Nombre}'."
+                    : $"Indicá cuántas unidades trae la caja de '{producto.Nombre}'.");
         }
 
         if (unidadesCaja.HasValue &&
@@ -60,7 +68,7 @@ public sealed class CompraLinea
         {
             throw new BusinessRuleException(
                 "compra_unidades_por_caja_invalidas",
-                $"Las unidades por caja deben estar entre 1 y {Producto.UnidadesPorCajaMaximas:N0}.");
+                $"Las unidades o gramos por caja deben estar entre 1 y {Producto.UnidadesPorCajaMaximas:N0}.");
         }
 
         if (cantidad <= 0)

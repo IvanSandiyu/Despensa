@@ -99,6 +99,47 @@ td .sub .badge {
   color: #8a8c80;
 }
 
+.tipo-venta-toggle {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid #e9e1d2;
+  border-radius: 10px;
+  background: #fff;
+  cursor: pointer;
+}
+
+.tipo-venta-toggle input[type='checkbox'] {
+  width: auto;
+  height: auto;
+  margin: 2px 0 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  accent-color: #3f6b4f;
+  flex: 0 0 auto;
+}
+
+.tipo-venta-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.tipo-venta-text strong {
+  font-size: 13px;
+  color: #3f3a32;
+}
+
+.tipo-venta-text small {
+  font-size: 12px;
+  line-height: 1.35;
+  color: #74786f;
+}
+
 .form-field input:disabled {
   background: #f2eee4;
   color: #7b7d72;

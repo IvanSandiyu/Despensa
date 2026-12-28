@@ -10,9 +10,18 @@ public class CompraTests
         string nombre = "Yerba mate Playadito 1 kg",
         decimal precio = 5200m,
         TipoVenta tipoVenta = TipoVenta.Unidad,
-        decimal stock = 24m)
+        decimal stock = 24m,
+        int? unidadesPorCaja = null)
     {
-        return Producto.Crear(nombre, null, "Almacén", precio, tipoVenta, stock, 0m);
+        return Producto.Crear(
+            nombre,
+            null,
+            "Almacén",
+            precio,
+            tipoVenta,
+            stock,
+            0m,
+            unidadesPorCaja: unidadesPorCaja);
     }
 
     private static BusinessRuleException AssertBusinessRule(Action accion, string codigoEsperado)
@@ -215,16 +224,39 @@ public class CompraTests
     }
 
     [Fact]
-    public void Crear_ProductoPorPesoMarcadoComoCaja_LanzaExcepcionDeNegocio()
+    public void Crear_ProductoPorPesoMarcadoComoCaja_ConvierteGramosPorCajaAKilogramos()
+    {
+        var queso = CrearProducto("Queso cremoso", 8900m, TipoVenta.Peso, 3m, unidadesPorCaja: 5000);
+
+        var compra = Compra.Crear(
+            Guid.NewGuid(),
+            null,
+            new[] { new Compra.Item(queso, 2m, 40000m, EsCaja: true) });
+
+        var linea = Assert.Single(compra.Lineas);
+        Assert.True(linea.EsCaja);
+        Assert.Equal(TipoVenta.Peso, linea.TipoVenta);
+        Assert.Equal(5000, linea.UnidadesPorCaja);
+        Assert.Equal(2m, linea.Cantidad);
+        Assert.Equal(10m, linea.CantidadEnUnidades);
+        Assert.Equal(10m, compra.CantidadItems);
+        Assert.Equal(80000m, compra.Total);
+    }
+
+    [Fact]
+    public void Crear_ProductoPorPesoPorCajaConGramosEnLinea_SinConfigurarEnProducto()
     {
         var queso = CrearProducto("Queso cremoso", 8900m, TipoVenta.Peso, 3m);
 
-        AssertBusinessRule(
-            () => Compra.Crear(
-                Guid.NewGuid(),
-                null,
-                new[] { new Compra.Item(queso, 1m, 100m, EsCaja: true) }),
-            "compra_caja_requiere_unidad");
+        var compra = Compra.Crear(
+            Guid.NewGuid(),
+            null,
+            new[] { new Compra.Item(queso, 1m, 30000m, EsCaja: true, UnidadesPorCaja: 3000) });
+
+        var linea = Assert.Single(compra.Lineas);
+        Assert.Equal(3000, linea.UnidadesPorCaja);
+        Assert.Equal(3m, linea.CantidadEnUnidades);
+        Assert.Equal(30000m, linea.Subtotal);
     }
 
     [Fact]

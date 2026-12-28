@@ -32,6 +32,7 @@ export class VentasComponent implements OnInit {
   private readonly fiadoService = inject(FiadoService);
 
   readonly mediosPago = MEDIOS_PAGO;
+  readonly presetsGramos = [100, 200, 250, 500];
 
   productos: ProductoApi[] = [];
   ventas: VentaApi[] = [];
@@ -41,6 +42,10 @@ export class VentasComponent implements OnInit {
   carrito: LineaCarrito[] = [];
   medioPago: MedioPago = 'Efectivo';
   clienteFiadoId: string | null = null;
+
+  modalPesoAbierto = false;
+  productoPeso: ProductoApi | null = null;
+  gramosPeso: number | null = null;
 
   cargando = false;
   errorCarga = '';
@@ -83,9 +88,39 @@ export class VentasComponent implements OnInit {
   }
 
   get total(): number {
-    return this.carrito.reduce(
-      (total, linea) => total + linea.producto.precio * linea.cantidad,
-      0
+    return this.carrito.reduce((total, linea) => total + this.subtotalLinea(linea), 0);
+  }
+
+  get gramosPesoNumero(): number {
+    const valor = Number(this.gramosPeso);
+    return Number.isFinite(valor) ? valor : 0;
+  }
+
+  get maxGramosPeso(): number {
+    return this.productoPeso ? this.gramosDisponibles(this.productoPeso) : 0;
+  }
+
+  get subtotalPesoModal(): number {
+    if (!this.productoPeso) {
+      return 0;
+    }
+    return this.calcularSubtotal(this.productoPeso.precio, this.gramosPesoNumero / 1000);
+  }
+
+  get pesoModalValido(): boolean {
+    const gramos = this.gramosPesoNumero;
+    return (
+      this.productoPeso !== null &&
+      Number.isInteger(gramos) &&
+      gramos >= 1 &&
+      gramos <= this.maxGramosPeso
+    );
+  }
+
+  get productoPesoEnCarrito(): boolean {
+    return (
+      this.productoPeso !== null &&
+      this.carrito.some((linea) => linea.producto.id === this.productoPeso!.id)
     );
   }
 
@@ -125,18 +160,82 @@ export class VentasComponent implements OnInit {
     }
   }
 
+  seleccionarProducto(producto: ProductoApi): void {
+    if (producto.stock <= 0 || this.cobrando) {
+      return;
+    }
+
+    if (producto.tipoVenta === 'Peso') {
+      this.abrirModalPeso(producto);
+      return;
+    }
+
+    this.agregar(producto);
+  }
+
+  abrirModalPeso(producto: ProductoApi): void {
+    if (producto.stock <= 0 || this.cobrando) {
+      return;
+    }
+
+    const existente = this.carrito.find((linea) => linea.producto.id === producto.id);
+    const maximo = this.gramosDisponibles(producto);
+    const inicial = existente
+      ? Math.min(this.gramosLinea(existente), maximo)
+      : Math.min(100, maximo);
+
+    this.productoPeso = producto;
+    this.gramosPeso = inicial > 0 ? inicial : null;
+    this.modalPesoAbierto = true;
+  }
+
+  cerrarModalPeso(): void {
+    if (this.cobrando) {
+      return;
+    }
+    this.modalPesoAbierto = false;
+    this.productoPeso = null;
+    this.gramosPeso = null;
+  }
+
+  elegirPresetGramos(gramos: number): void {
+    if (!this.productoPeso || gramos > this.maxGramosPeso) {
+      return;
+    }
+    this.gramosPeso = gramos;
+  }
+
+  confirmarVentaPorPeso(): void {
+    if (!this.pesoModalValido || !this.productoPeso || this.cobrando) {
+      return;
+    }
+
+    const producto = this.productoPeso;
+    const gramos = this.gramosPesoNumero;
+    const cantidad = this.redondear(gramos / 1000, 3);
+    const existente = this.carrito.some((linea) => linea.producto.id === producto.id);
+
+    this.carrito = existente
+      ? this.carrito.map((linea) =>
+          linea.producto.id === producto.id ? { producto, cantidad } : linea
+        )
+      : [...this.carrito, { producto, cantidad }];
+
+    this.cerrarModalPeso();
+    this.mostrarToast(`${producto.nombre}: ${gramos} g en el ticket.`);
+  }
+
   agregar(producto: ProductoApi): void {
     if (producto.stock <= 0 || this.cobrando) {
       return;
     }
 
-    const paso = producto.tipoVenta === 'Peso' ? 0.5 : 1;
     const existente = this.carrito.find((linea) => linea.producto.id === producto.id);
 
     if (existente) {
       const nuevaCantidad = Math.min(
         producto.stock,
-        this.redondear(existente.cantidad + paso, 3)
+        this.redondear(existente.cantidad + 1, 3)
       );
       if (nuevaCantidad === existente.cantidad) {
         this.mostrarToast(`No queda más stock de ${producto.nombre}.`);
@@ -152,8 +251,62 @@ export class VentasComponent implements OnInit {
 
     this.carrito = [
       ...this.carrito,
-      { producto, cantidad: Math.min(paso, producto.stock) }
+      { producto, cantidad: Math.min(1, producto.stock) }
     ];
+  }
+
+  gramosLinea(linea: LineaCarrito): number {
+    return Math.round(linea.cantidad * 1000);
+  }
+
+  gramosDisponibles(producto: ProductoApi): number {
+    return Math.max(0, this.redondear(producto.stock * 1000, 0));
+  }
+
+  subtotalLinea(linea: LineaCarrito): number {
+    return this.calcularSubtotal(linea.producto.precio, linea.cantidad);
+  }
+
+  fijarGramos(linea: LineaCarrito, valor: number): void {
+    const gramos = Number(valor);
+    if (!Number.isFinite(gramos) || !Number.isInteger(gramos) || gramos <= 0) {
+      return;
+    }
+
+    const limitado = Math.min(gramos, this.gramosDisponibles(linea.producto));
+    if (limitado <= 0) {
+      return;
+    }
+
+    this.fijarCantidad(linea, limitado / 1000);
+  }
+
+  cambiarGramos(linea: LineaCarrito, direccion: 1 | -1): void {
+    if (this.cobrando) {
+      return;
+    }
+
+    const actuales = this.gramosLinea(linea);
+    const nuevos = actuales + 50 * direccion;
+
+    if (nuevos <= 0) {
+      this.quitar(linea);
+      return;
+    }
+
+    const limitado = Math.min(nuevos, this.gramosDisponibles(linea.producto));
+    if (limitado === actuales) {
+      if (direccion > 0) {
+        this.mostrarToast(`No queda más stock de ${linea.producto.nombre}.`);
+      }
+      return;
+    }
+
+    this.fijarCantidad(linea, limitado / 1000);
+  }
+
+  calcularSubtotal(precio: number, cantidad: number): number {
+    return this.redondear(precio * cantidad, 2);
   }
 
   cambiarCantidad(linea: LineaCarrito, direccion: 1 | -1): void {
@@ -239,7 +392,10 @@ export class VentasComponent implements OnInit {
       medioPago: this.medioPago,
       lineas: this.carrito.map((linea) => ({
         productoId: linea.producto.id,
-        cantidad: linea.cantidad
+        cantidad:
+          linea.producto.tipoVenta === 'Peso'
+            ? this.redondear(linea.cantidad, 3)
+            : Math.round(linea.cantidad)
       }))
     };
 
@@ -347,9 +503,10 @@ export class VentasComponent implements OnInit {
         venta.cantidadItems,
         venta.total.toFixed(2),
         venta.lineas
-          .map(
-            (linea) =>
-              `${linea.cantidad} ${linea.tipoVenta === 'Peso' ? 'kg' : 'u.'} ${linea.nombreProducto}`
+          .map((linea) =>
+            linea.tipoVenta === 'Peso'
+              ? `${this.redondear(linea.cantidad * 1000, 0)} g ${linea.nombreProducto}`
+              : `${linea.cantidad} u. ${linea.nombreProducto}`
           )
           .join(' | ')
       ])
@@ -420,7 +577,10 @@ export class VentasComponent implements OnInit {
         continue;
       }
 
-      const cantidad = Math.min(linea.cantidad, producto.stock);
+      const cantidad =
+        producto.tipoVenta === 'Peso'
+          ? this.redondear(Math.min(linea.cantidad, producto.stock), 3)
+          : Math.min(linea.cantidad, producto.stock);
       if (cantidad > 0) {
         items.push({ producto, cantidad });
       }
