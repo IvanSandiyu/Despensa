@@ -66,11 +66,11 @@ export class AdminLayoutComponent implements OnInit {
         'M17.5 19a1.5 1.5 0 1 0 3 0 1.5 1.5 0 1 0-3 0'
       ]
     },
-    {
-      label: 'Facturación',
-      route: '/admin/facturacion',
-      paths: ['M6 2h9l5 5v15H6z', 'M14 2v6h6', 'M9 13h7', 'M9 17h5']
-    }
+    // {
+      // label: 'Facturación',
+      // route: '/admin/facturacion',
+      // paths: ['M6 2h9l5 5v15H6z', 'M14 2v6h6', 'M9 13h7', 'M9 17h5']
+    // }
   ];
 
   constructor() {

@@ -162,6 +162,86 @@ El Panel (`/admin`) consume métricas reales desde la API.
 
 Incluye: ventas de hoy/semana/mes/histórico y ticket promedio, ventas por medio de pago, serie de últimos 7 días, productos más vendidos, productos con stock bajo/sin stock, valor de inventario (venta/costo), ganancia potencial y deuda de fiado. Las sumas y agrupaciones se resuelven en SQL y los listados del resumen están acotados (`Take`), sin cargar tablas completas en memoria. "Hoy", la semana y el mes se calculan según el día local de Argentina.
 
+## Capturas
+
+Capturas reales de la aplicación con datos de ejemplo (base demo), listas para compartir. No se incluye Facturación (módulo deshabilitado).
+
+### Acceso
+
+| Pantalla | Vista |
+|---|---|
+| Inicio de sesión | ![Inicio de sesión](capturas-linkedin/01-Acceso/01-inicio-de-sesion.png) |
+
+### Panel
+
+| Pantalla | Vista |
+|---|---|
+| Métricas generales y KPIs | ![Métricas generales y KPIs](capturas-linkedin/02-Panel/01-metricas-generales-kpis.png) |
+| Gráficos: ventas 7 días y medios de pago | ![Gráficos de ventas y medios de pago](capturas-linkedin/02-Panel/02-graficos-ventas-7-dias-y-medios-de-pago.png) |
+| Más vendidos y reposición sugerida | ![Más vendidos y reposición sugerida](capturas-linkedin/02-Panel/03-mas-vendidos-y-reposicion-sugerida.png) |
+| Últimas ventas y accesos rápidos | ![Últimas ventas y accesos rápidos](capturas-linkedin/02-Panel/04-ultimas-ventas-historial.png) |
+
+### Productos
+
+| Pantalla | Vista |
+|---|---|
+| Catálogo, listado y acciones | ![Catálogo de productos](capturas-linkedin/03-Productos/01-catalogo-listado-y-acciones.png) |
+| Filtro stock bajo y orden por stock | ![Filtro stock bajo y orden por stock](capturas-linkedin/03-Productos/02-filtro-stock-bajo-y-orden-por-stock.png) |
+| Categoría Fiambrería (venta por peso/kg) | ![Categoría Fiambrería](capturas-linkedin/03-Productos/03-categoria-fiambreria-venta-por-peso-kg.png) |
+| Modal: nuevo producto (vender por unidad) | ![Modal nuevo producto por unidad](capturas-linkedin/03-Productos/04-modal-nuevo-producto-vender-por-unidad.png) |
+| Modal: editar producto por peso (gramos por caja) | ![Modal editar producto por peso](capturas-linkedin/03-Productos/05-modal-editar-producto-por-peso-gramos-caja.png) |
+| Orden por precio ascendente | ![Orden por precio ascendente](capturas-linkedin/03-Productos/06-orden-por-precio-ascendente.png) |
+| Búsqueda por nombre ("Queso") | ![Búsqueda por nombre Queso](capturas-linkedin/03-Productos/07-busqueda-por-nombre-queso.png) |
+
+### Ventas y caja
+
+| Pantalla | Vista |
+|---|---|
+| Punto de venta: ticket por unidad y gramos | ![Punto de venta con ticket por unidad y gramos](capturas-linkedin/04-Ventas/01-punto-de-venta-ticket-por-unidad-y-gramos.png) |
+| Modal: vender por peso (presets y gramos) | ![Modal vender por peso](capturas-linkedin/04-Ventas/02-modal-vender-por-peso-presets-y-gramos.png) |
+| Venta fiado con cliente registrado | ![Venta fiado con cliente registrado](capturas-linkedin/04-Ventas/03-venta-fiado-con-cliente-registrado.png) |
+| Cobro confirmado y caja actualizada | ![Cobro confirmado](capturas-linkedin/04-Ventas/04-cobro-confirmado-caja-actualizada.png) |
+| Ventas recientes: estados y exportar CSV | ![Ventas recientes y exportar CSV](capturas-linkedin/04-Ventas/05-ventas-recientes-estados-y-exportar-csv.png) |
+| Anulación de venta (conserva historial) | ![Anulación de venta](capturas-linkedin/04-Ventas/06-anulacion-de-venta-conserva-historial.png) |
+
+### Stock
+
+| Pantalla | Vista |
+|---|---|
+| KPIs y historial con los 4 tipos de movimiento | ![Movimientos de stock y KPIs](capturas-linkedin/05-Stock/01-movimientos-de-stock-kpis-y-cuatro-tipos.png) |
+| Historial paginado y reposición sugerida | ![Historial paginado y reposición sugerida](capturas-linkedin/05-Stock/02-historial-paginado-y-reposicion-sugerida.png) |
+| Filtro de mermas en historial | ![Filtro mermas](capturas-linkedin/05-Stock/03-filtro-mermas-en-historial.png) |
+| Paginación del historial (página 2) | ![Paginación historial página 2](capturas-linkedin/05-Stock/04-paginacion-historial-pagina-2.png) |
+| Modal: reponer stock (entrada precargada) | ![Modal reponer stock](capturas-linkedin/05-Stock/05-modal-reponer-stock-entrada-precargada.png) |
+| Modal: registrar merma por peso | ![Modal registrar merma por peso](capturas-linkedin/05-Stock/06-modal-registrar-merma-por-peso.png) |
+| Modal: conteo físico (stock final) | ![Modal conteo físico](capturas-linkedin/05-Stock/07-modal-conteo-fisico-stock-final.png) |
+| Modal: registrar salida manual | ![Modal registrar salida manual](capturas-linkedin/05-Stock/08-modal-registrar-salida-manual.png) |
+
+### Fiado
+
+| Pantalla | Vista |
+|---|---|
+| Cuentas corrientes, clientes y movimientos | ![Cuentas corrientes de fiado](capturas-linkedin/06-Fiado/01-cuentas-corrientes-clientes-y-movimientos.png) |
+| Filtro: clientes con deuda | ![Filtro clientes con deuda](capturas-linkedin/06-Fiado/02-filtro-clientes-con-deuda.png) |
+| Modal: registrar pago (parcial/total) | ![Modal registrar pago](capturas-linkedin/06-Fiado/03-modal-registrar-pago-parcial-y-total.png) |
+| Modal: nuevo cliente | ![Modal nuevo cliente fiado](capturas-linkedin/06-Fiado/04-modal-nuevo-cliente.png) |
+| Modal: editar cliente | ![Modal editar cliente fiado](capturas-linkedin/06-Fiado/05-modal-editar-cliente.png) |
+| Cancelar deuda (condonación en historial) | ![Condonación de deuda en historial](capturas-linkedin/06-Fiado/06-cancelar-deuda-condonacion-en-historial.png) |
+
+### Proveedores y compras
+
+| Pantalla | Vista |
+|---|---|
+| Agenda de proveedores y saldos | ![Agenda de proveedores](capturas-linkedin/07-Proveedores-y-compras/01-agenda-de-proveedores-y-saldos.png) |
+| Modal: nuevo proveedor | ![Modal nuevo proveedor](capturas-linkedin/07-Proveedores-y-compras/02-modal-nuevo-proveedor.png) |
+| Modal: editar proveedor | ![Modal editar proveedor](capturas-linkedin/07-Proveedores-y-compras/03-modal-editar-proveedor.png) |
+| Registrar compra por caja y por unidad | ![Compra por caja y por unidad](capturas-linkedin/07-Proveedores-y-compras/04-registrar-compra-por-caja-y-por-unidad.png) |
+| Registrar compra por caja y por gramo (fiambrería) | ![Compra por caja y por gramo](capturas-linkedin/07-Proveedores-y-compras/05-registrar-compra-por-caja-y-por-gramo-fiambreria.png) |
+| Listado de compras: estados y acciones | ![Listado de compras](capturas-linkedin/07-Proveedores-y-compras/06-listado-de-compras-estados-y-acciones.png) |
+| Compra registrada y recibida (confirmación) | ![Compra recibida confirmación](capturas-linkedin/07-Proveedores-y-compras/07-compra-registrada-y-recibida-confirmacion.png) |
+| Detalle de compra: cajas, kg, gramos y unidades | ![Detalle de compra mixta](capturas-linkedin/07-Proveedores-y-compras/08-detalle-de-compra-cajas-kg-gramos-y-unidades.png) |
+| Recibir compra pendiente (stock ingresado) | ![Recibir compra pendiente](capturas-linkedin/07-Proveedores-y-compras/09-recibir-compra-pendiente-stock-ingresado.png) |
+
 ## Pruebas
 
 ```powershell
